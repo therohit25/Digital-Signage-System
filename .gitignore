@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+.vercel/
+
+# Environment files hold secrets; only the examples are committed.
+.env
+.env.*
+!.env.example
