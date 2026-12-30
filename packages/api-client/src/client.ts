@@ -1,8 +1,31 @@
-import type { ApiErrorResponse, LivenessResponse, ReadinessResponse } from '@signage/shared-types';
+import type {
+  ApiErrorResponse,
+  AuditLogResponse,
+  AuthenticatedUser,
+  ChangePasswordRequest,
+  CreateLocationRequest,
+  CreateOrganizationRequest,
+  CreateUserRequest,
+  LivenessResponse,
+  LocationResponse,
+  LoginRequest,
+  LoginResponse,
+  OrganizationResponse,
+  Page,
+  PageQuery,
+  ReadinessResponse,
+  ResetPasswordRequest,
+  UpdateLocationRequest,
+  UpdateOrganizationRequest,
+  UpdateUserRequest,
+  UserResponse,
+} from '@signage/shared-types';
 
 export interface ApiClientOptions {
   /** API root including the version prefix, for example `http://localhost:4000/api/v1`. */
   baseUrl: string;
+  /** Session token, sent with every request. */
+  token?: string;
   timeoutMs?: number;
   /** Replaces the global `fetch`, mainly for tests. */
   fetch?: typeof fetch;
@@ -13,6 +36,38 @@ export interface ApiClient {
     live(): Promise<LivenessResponse>;
     /** Resolves for both 200 and 503; check `status` in the result. */
     ready(): Promise<ReadinessResponse>;
+  };
+  auth: {
+    login(body: LoginRequest): Promise<LoginResponse>;
+    me(): Promise<AuthenticatedUser>;
+    logout(): Promise<void>;
+    changePassword(body: ChangePasswordRequest): Promise<void>;
+  };
+  organizations: {
+    list(query?: PageQuery): Promise<Page<OrganizationResponse>>;
+    get(organizationId: string): Promise<OrganizationResponse>;
+    create(body: CreateOrganizationRequest): Promise<OrganizationResponse>;
+    update(organizationId: string, body: UpdateOrganizationRequest): Promise<OrganizationResponse>;
+  };
+  locations: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<LocationResponse>>;
+    get(organizationId: string, locationId: string): Promise<LocationResponse>;
+    create(organizationId: string, body: CreateLocationRequest): Promise<LocationResponse>;
+    update(
+      organizationId: string,
+      locationId: string,
+      body: UpdateLocationRequest,
+    ): Promise<LocationResponse>;
+    delete(organizationId: string, locationId: string): Promise<void>;
+  };
+  users: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<UserResponse>>;
+    create(organizationId: string, body: CreateUserRequest): Promise<UserResponse>;
+    update(organizationId: string, userId: string, body: UpdateUserRequest): Promise<UserResponse>;
+    resetPassword(organizationId: string, userId: string, body: ResetPasswordRequest): Promise<void>;
+  };
+  auditLogs: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<AuditLogResponse>>;
   };
 }
 
@@ -35,17 +90,28 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
-  async function get<T>(path: string, acceptedStatuses: number[] = []): Promise<T> {
+  async function send<T>(
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    { body: requestBody, acceptedStatuses = [] }: { body?: object; acceptedStatuses?: number[] } = {},
+  ): Promise<T> {
     // AbortController rather than AbortSignal.timeout, which older TV browsers lack.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await (options.fetch ?? fetch)(`${baseUrl}${path}`, {
-        headers: { Accept: 'application/json' },
+        method,
+        headers: {
+          Accept: 'application/json',
+          ...(requestBody && { 'Content-Type': 'application/json' }),
+          ...(options.token && { Authorization: `Bearer ${options.token}` }),
+        },
+        ...(requestBody && { body: JSON.stringify(requestBody) }),
         cache: 'no-store',
         signal: controller.signal,
       });
+      if (response.status === 204) return undefined as T;
       const body = await parseJson(response);
 
       if (response.ok || acceptedStatuses.includes(response.status)) {
@@ -76,10 +142,50 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   return {
     health: {
-      live: () => get('/health/live'),
-      ready: () => get('/health/ready', [503]),
+      live: () => send('GET', '/health/live'),
+      ready: () => send('GET', '/health/ready', { acceptedStatuses: [503] }),
+    },
+    auth: {
+      login: (body) => send('POST', '/auth/login', { body }),
+      me: () => send('GET', '/auth/me'),
+      logout: () => send('POST', '/auth/logout'),
+      changePassword: (body) => send('POST', '/auth/change-password', { body }),
+    },
+    organizations: {
+      list: (query) => send('GET', `/organizations${queryString(query)}`),
+      get: (id) => send('GET', organizationPath(id)),
+      create: (body) => send('POST', '/organizations', { body }),
+      update: (id, body) => send('PATCH', organizationPath(id), { body }),
+    },
+    locations: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'locations')}${queryString(query)}`),
+      get: (id, locationId) => send('GET', organizationPath(id, 'locations', locationId)),
+      create: (id, body) => send('POST', organizationPath(id, 'locations'), { body }),
+      update: (id, locationId, body) =>
+        send('PATCH', organizationPath(id, 'locations', locationId), { body }),
+      delete: (id, locationId) => send('DELETE', organizationPath(id, 'locations', locationId)),
+    },
+    users: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'users')}${queryString(query)}`),
+      create: (id, body) => send('POST', organizationPath(id, 'users'), { body }),
+      update: (id, userId, body) => send('PATCH', organizationPath(id, 'users', userId), { body }),
+      resetPassword: (id, userId, body) =>
+        send('POST', organizationPath(id, 'users', userId, 'reset-password'), { body }),
+    },
+    auditLogs: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'audit-logs')}${queryString(query)}`),
     },
   };
+}
+
+/** Encodes each part, so an ID can never change which endpoint is called. */
+function organizationPath(...parts: string[]): string {
+  return `/organizations/${parts.map(encodeURIComponent).join('/')}`;
+}
+
+function queryString({ page, limit }: PageQuery = {}): string {
+  const parts = [page && `page=${page}`, limit && `limit=${limit}`].filter(Boolean);
+  return parts.length > 0 ? `?${parts.join('&')}` : '';
 }
 
 /** Undefined when the body is not a JSON object, such as a proxy's HTML error page. */

@@ -2,7 +2,7 @@
 
 Manage images and videos centrally and play them on TV screens, including while a screen is offline.
 
-**Status:** Phase 1 (foundation). The apps start, connect to each other and report health. There are no accounts, media, playlists or devices yet.
+**Status:** Phase 2 (accounts and tenancy). You can sign in and manage organizations, locations and users. There are no devices, media, playlists or schedules yet.
 
 | Path | What it is |
 | --- | --- |
@@ -26,6 +26,12 @@ cp apps/player/.env.example apps/player/.env
 
 Set `MONGODB_URI` in `apps/api/.env`. In Atlas, also add your IP address under **Network Access**. The other defaults work locally.
 
+Create the first super admin. This prints a temporary password, which you replace when you first sign in:
+
+```bash
+pnpm create-super-admin --email you@example.com --name "Your Name"
+```
+
 ## Run
 
 ```bash
@@ -39,6 +45,16 @@ pnpm dev
 | API | http://localhost:4000/api/v1/health/ready |
 
 To run one app, use `pnpm dev:api`, `pnpm dev:admin` or `pnpm dev:player`. After changing a file in `packages/`, run `pnpm build:packages`.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| Super admin | Everything, in every organization. Created only with the command above. |
+| Admin | Manage locations and users, and see activity, in their own organization |
+| Viewer | See locations in their own organization |
+
+There is no public sign-up and no password reset by email. An admin sets a temporary password instead. If a super admin is locked out, create another one with the command above.
 
 ## Check
 

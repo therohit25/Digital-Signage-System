@@ -1,9 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
+import { AuditModule } from './audit/audit.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { RateLimitModule } from './common/rate-limit.module.js';
 import { type Env, validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { LocationsModule } from './locations/locations.module.js';
+import { OrganizationsModule } from './organizations/organizations.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -23,7 +29,14 @@ import { HealthModule } from './health/health.module.js';
       }),
     }),
     DatabaseModule,
+    // Before AuthModule, so requests are limited before any session lookup.
+    RateLimitModule,
+    AuthModule,
     HealthModule,
+    OrganizationsModule,
+    LocationsModule,
+    UsersModule,
+    AuditModule,
   ],
 })
 export class AppModule {}

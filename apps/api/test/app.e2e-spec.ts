@@ -1,10 +1,9 @@
-import { Body, Controller, Get, type INestApplication, Post } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { IsString } from 'class-validator';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Public } from '../src/common/auth/decorators.js';
+import { createTestApp, type TestApp } from './create-test-app.js';
 
 class SampleDto {
   @IsString()
@@ -13,6 +12,7 @@ class SampleDto {
 
 /** Stands in for feature controllers to exercise the global pipe and filter. */
 @Controller('sample')
+@Public()
 class SampleController {
   @Post()
   create(@Body() dto: SampleDto): SampleDto {
@@ -26,33 +26,15 @@ class SampleController {
 }
 
 describe('API', () => {
-  let mongo: MongoMemoryServer;
-  let app: INestApplication<App>;
+  let testApp: TestApp;
+  let app: TestApp['app'];
 
   beforeAll(async () => {
-    mongo = await MongoMemoryServer.create();
-    vi.stubEnv('NODE_ENV', 'test');
-    vi.stubEnv('MONGODB_URI', mongo.getUri('signage_test'));
-    vi.stubEnv('CORS_ORIGINS', 'http://localhost:3000');
-    vi.stubEnv('LOG_LEVEL', 'fatal');
-
-    // Imported after the environment is set, because AppModule reads it on load.
-    const { AppModule } = await import('../src/app.module.js');
-    const { configureApp } = await import('../src/configure-app.js');
-    const testingModule = await Test.createTestingModule({
-      imports: [AppModule],
-      controllers: [SampleController],
-    }).compile();
-    app = testingModule.createNestApplication({ logger: false });
-    configureApp(app);
-    await app.init();
+    testApp = await createTestApp([SampleController]);
+    app = testApp.app;
   });
 
-  afterAll(async () => {
-    await app?.close();
-    await mongo?.stop();
-    vi.unstubAllEnvs();
-  });
+  afterAll(() => testApp?.close());
 
   it('reports liveness', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health/live').expect(200);
@@ -95,9 +77,17 @@ describe('API', () => {
     expect(JSON.stringify(response.body)).not.toContain('secret internal detail');
   });
 
+  it('answers malformed JSON with 400', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/sample')
+      .set('Content-Type', 'application/json')
+      .send('{"name":')
+      .expect(400);
+  });
+
   // Last, because it stops the database.
   it('stays live but not ready when MongoDB goes away', async () => {
-    await mongo.stop();
+    await testApp.mongo.stop();
     const ready = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(503);
     expect(ready.body).toMatchObject({ status: 'error', checks: { database: 'down' } });
     await request(app.getHttpServer()).get('/api/v1/health/live').expect(200);

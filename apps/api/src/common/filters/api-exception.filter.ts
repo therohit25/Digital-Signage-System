@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { ApiErrorResponse } from '@signage/shared-types';
 import type { Request, Response } from 'express';
+import { mongo } from 'mongoose';
 
 /** Gives every error the same body and keeps internal details out of responses. */
 @Catch()
@@ -53,5 +54,23 @@ function describe(exception: unknown): Pick<ApiErrorResponse, 'statusCode' | 'me
     }
     return { statusCode, message: typeof message === 'string' ? message : exception.message };
   }
+  if (exception instanceof mongo.MongoServerError && exception.code === 11000) {
+    const field = Object.keys((exception.keyPattern as object | undefined) ?? {}).at(-1) ?? 'value';
+    return { statusCode: HttpStatus.CONFLICT, message: `That ${field} is already in use` };
+  }
+  // Errors from Express itself, such as malformed JSON or an oversized body.
+  if (isExposedHttpError(exception)) {
+    return { statusCode: exception.statusCode, message: exception.message };
+  }
   return { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Internal server error' };
+}
+
+function isExposedHttpError(error: unknown): error is Error & { statusCode: number } {
+  return (
+    error instanceof Error &&
+    'expose' in error &&
+    error.expose === true &&
+    'statusCode' in error &&
+    typeof error.statusCode === 'number'
+  );
 }

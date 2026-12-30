@@ -20,7 +20,56 @@ Returns 200 when MongoDB answers a ping, otherwise 503 with the same shape.
 { "status": "error", "checks": { "database": "down" }, "timestamp": "2026-12-28T10:00:00.000Z" }
 ```
 
+## Authentication
+
+Send `Authorization: Bearer <token>` with every request except health and login.
+
+| Request | Body | Success |
+| --- | --- | --- |
+| `POST /auth/login` | `email`, `password` | 200 `LoginResponse` |
+| `GET /auth/me` | | 200 `AuthenticatedUser` |
+| `POST /auth/logout` | | 204 |
+| `POST /auth/change-password` | `currentPassword`, `newPassword` | 204, and other sessions end |
+
+New passwords have 12 to 128 characters.
+
+## Organizations, locations and users
+
+All paths below start with `/organizations`. `:org` is an organization ID.
+
+| Request | Roles | Body |
+| --- | --- | --- |
+| `GET /` | Super admin | |
+| `POST /` | Super admin | `name` |
+| `GET /:org` | Any | |
+| `PATCH /:org` | Super admin | `name?`, `status?` (`active`, `suspended`) |
+| `GET /:org/locations` | Any | |
+| `POST /:org/locations` | Admins | `name`, `address?`, `timezone` (IANA name) |
+| `GET /:org/locations/:id` | Any | |
+| `PATCH /:org/locations/:id` | Admins | `name?`, `address?`, `timezone?` |
+| `DELETE /:org/locations/:id` | Admins | |
+| `GET /:org/users` | Admins | |
+| `POST /:org/users` | Admins | `email`, `name`, `role` (`org_admin`, `viewer`), `temporaryPassword` |
+| `PATCH /:org/users/:id` | Admins | `name?`, `role?`, `active?` |
+| `POST /:org/users/:id/reset-password` | Admins | `temporaryPassword` |
+| `GET /:org/audit-logs` | Admins | |
+
+"Admins" means organization admins and super admins. Admins cannot change their own role, deactivate themselves or reset their own password here.
+
+### Lists
+
+Lists accept `?page=` (from 1) and `?limit=` (1 to 100, default 20) and return `{ "items": [], "total": 0, "page": 1, "limit": 20 }`.
+
 ## Errors
+
+| Status | Meaning |
+| --- | --- |
+| 400 | Invalid input |
+| 401 | Not signed in, or the session ended |
+| 403 | Role not allowed, account deactivated, or temporary password not yet replaced |
+| 404 | No such record, or it belongs to another organization |
+| 409 | Name or email already in use |
+| 429 | Too many requests |
 
 Every other error response has this body:
 

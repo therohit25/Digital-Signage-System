@@ -51,4 +51,24 @@ describe('createApiClient', () => {
     });
     await expect(client.health.live()).rejects.toThrow('did not respond within 10 ms');
   });
+
+  it('sends the token and JSON body, and accepts an empty 204', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
+    const client = createApiClient({ baseUrl: 'http://api.test', token: 'abc', fetch: fetchMock });
+    await client.users.resetPassword('org', 'user', { temporaryPassword: 'secret' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/organizations/org/users/user/reset-password',
+      expect.objectContaining({
+        method: 'POST',
+        body: '{"temporaryPassword":"secret"}',
+        headers: expect.objectContaining({ Authorization: 'Bearer abc' }),
+      }),
+    );
+  });
+
+  it('encodes IDs so they cannot change the path', async () => {
+    const { client, fetchMock } = clientReturning('{}', 200);
+    await client.locations.get('org', '../users?x');
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/organizations/org/locations/..%2Fusers%3Fx');
+  });
 });

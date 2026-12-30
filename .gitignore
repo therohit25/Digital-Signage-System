@@ -12,3 +12,6 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Rewritten by Next.js on every run
+next-env.d.ts

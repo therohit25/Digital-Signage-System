@@ -1,0 +1,24 @@
+export type AuditAction =
+  | 'auth.login'
+  | 'auth.login_failed'
+  | 'auth.logout'
+  | 'auth.password_changed'
+  | 'organization.created'
+  | 'organization.updated'
+  | 'location.created'
+  | 'location.updated'
+  | 'location.deleted'
+  | 'user.created'
+  | 'user.updated'
+  | 'user.password_reset';
+
+export interface AuditLogResponse {
+  id: string;
+  action: AuditAction;
+  actorEmail: string;
+  /** What was acted on, as it was called at the time. */
+  targetName: string;
+  /** New values of the changed fields. Never contains passwords. */
+  changes: Record<string, unknown> | null;
+  createdAt: string;
+}
