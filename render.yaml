@@ -1,0 +1,43 @@
+# The API on Render. Documented in docs/deployment.md.
+services:
+  - type: web
+    name: digital-signage-api
+    runtime: node
+    # Free instances sleep after 15 minutes without requests and may restart at any time.
+    # For real screens, use a paid plan, such as 0.5c-512mb.
+    plan: free
+    # The nearest region to India. Cannot be changed later.
+    region: singapore
+    # npx provides the pnpm version of this project, whatever the host has installed.
+    buildCommand: >-
+      npx --yes pnpm@12.31.0 install --frozen-lockfile --prod=false &&
+      npx --yes pnpm@12.31.0 --filter @signage/api... run build &&
+      npx --yes pnpm@12.31.0 --filter @signage/api run db:indexes
+    # Render sets PORT, and NODE_ENV=production when the service runs.
+    startCommand: node apps/api/dist/main.js
+    # Not /ready: a database outage must not cause restarts.
+    healthCheckPath: /api/v1/health/live
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/**
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - render.yaml
+    envVars:
+      # "sync: false" makes Render ask for the value, so that no secret is stored here.
+      - key: MONGODB_URI
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # The player's address. The admin calls the API from its own server and needs no entry.
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: media
+      - key: MAX_VIDEO_SIZE_MB
+        value: "50"
+      - key: LOG_LEVEL
+        value: info

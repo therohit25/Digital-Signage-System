@@ -152,9 +152,8 @@ Packages compile to `dist/`, so they must be built before the apps. The root scr
 
 ## Deployment
 
-| App | Host | Build command (from the repository root) | Start |
-| --- | --- | --- | --- |
-| API | Render | `pnpm install --frozen-lockfile && pnpm --filter @signage/api... run build && pnpm --filter @signage/api run db:indexes` | `node apps/api/dist/main.js` |
-| Admin | Vercel | `pnpm --filter @signage/admin... run build` | Vercel |
+The API runs on Render, the admin and the player on Vercel as two projects. See [deployment](deployment.md).
 
-Use `/api/v1/health/live` as Render's health check, so a database outage does not cause restart loops. Hosting for the player is undecided.
+- Render checks `/api/v1/health/live`, so a database outage does not cause restart loops.
+- Database indexes are created in the build, because Render's free plan has no step between build and start.
+- The build commands run a fixed pnpm version through `npx`, so they do not depend on what a host has installed.

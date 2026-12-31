@@ -2,7 +2,7 @@
 
 Manage images and videos centrally and play them on TV screens, including while a screen is offline.
 
-**Status:** Phase 7 (remote control and monitoring). Every module of the specification is built; deployment comes next. You can upload media, build playlists, and assign or schedule them for single TVs or groups. TVs also play and follow schedules without a network.
+**Status:** Phase 7 (remote control and monitoring). Every module of the specification is built. You can upload media, build playlists, and assign or schedule them for single TVs or groups. TVs also play and follow schedules without a network.
 
 | Path | What it is |
 | --- | --- |
@@ -11,11 +11,11 @@ Manage images and videos centrally and play them on TV screens, including while 
 | `apps/player` | TV player: React, Vite |
 | `packages/shared-types` | API request and response types |
 | `packages/api-client` | Typed HTTP client used by the admin and the player |
-| `docs` | [Architecture](docs/architecture.md), [API contracts](docs/api-contracts.md) |
+| `docs` | [Architecture](docs/architecture.md), [API contracts](docs/api-contracts.md), [Deployment](docs/deployment.md) |
 
 ## Set up
 
-You need Node.js 24 or later, pnpm 12 (`npm install -g pnpm@12.31.0`), a MongoDB Atlas database and a Supabase project.
+You need Node.js 24, pnpm 12 (`npm install -g pnpm@12.31.0`), a MongoDB Atlas database and a Supabase project.
 
 ```bash
 pnpm install
