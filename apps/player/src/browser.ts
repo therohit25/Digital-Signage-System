@@ -18,6 +18,16 @@ export function installOfflineStart(): void {
   });
 }
 
+/** Whether the player would load again: from the stored copy, or else from the network. */
+export async function canRestart(): Promise<boolean> {
+  if (navigator.serviceWorker?.controller) return true;
+  try {
+    return (await fetch(window.location.href, { cache: 'no-store' })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Browsers allow full screen only in response to a click or key. */
 export function enableFullScreenOnInput(): void {
   const enter = () => {

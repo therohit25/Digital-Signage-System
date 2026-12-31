@@ -4,12 +4,14 @@ import { LoggerModule } from 'nestjs-pino';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RateLimitModule } from './common/rate-limit.module.js';
+import { CommandsModule } from './commands/commands.module.js';
 import { type Env, validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LocationsModule } from './locations/locations.module.js';
 import { MediaModule } from './media/media.module.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PlaylistsModule } from './playlists/playlists.module.js';
 import { SchedulesModule } from './schedules/schedules.module.js';
@@ -44,6 +46,8 @@ import { UsersModule } from './users/users.module.js';
     MediaModule,
     PlaylistsModule,
     SchedulesModule,
+    CommandsModule,
+    MonitoringModule,
     SynchronizationModule,
     UsersModule,
     AuditModule,

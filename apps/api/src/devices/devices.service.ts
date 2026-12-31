@@ -6,14 +6,15 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type {
+  AuditAction,
   AuthenticatedUser,
-  DeviceHeartbeatResponse,
   DeviceIdentity,
   DeviceResponse,
   DeviceStatus,
+  MonitoringSummary,
   Page,
 } from '@signage/shared-types';
-import { type HydratedDocument, type Model, Types } from 'mongoose';
+import { type HydratedDocument, type Model, type QueryFilter, Types } from 'mongoose';
 import { AuditService } from '../audit/audit.service.js';
 import { createToken, hashToken } from '../common/auth/tokens.js';
 import { definedFields } from '../common/database/defined-fields.js';
@@ -27,7 +28,7 @@ import { Device } from './device.schema.js';
 import type { HeartbeatDto, UpdateDeviceDto } from './dto/device.dto.js';
 
 /** Players report every minute, so this allows for one missed report. */
-const ONLINE_WINDOW_MS = 150_000;
+export const ONLINE_WINDOW_MS = 150_000;
 const TOKEN_ROTATION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The current manifest revision of each device, by device ID. */
@@ -67,6 +68,39 @@ export class DevicesService implements OnModuleInit {
 
   async list(organizationId: Types.ObjectId, query: PageQueryDto): Promise<Page<DeviceResponse>> {
     const page = await paginate(this.model, { organizationId }, query, { name: 1 }, (device) => device);
+    return { ...page, items: await this.toResponses(organizationId, page.items) };
+  }
+
+  async get(organizationId: Types.ObjectId, id: Types.ObjectId): Promise<DeviceResponse> {
+    return this.toResponse(await this.find(organizationId, id));
+  }
+
+  async find(organizationId: Types.ObjectId, id: Types.ObjectId): Promise<HydratedDocument<Device>> {
+    return this.found(await this.model.findOne({ _id: id, organizationId }));
+  }
+
+  async summary(organizationId: Types.ObjectId): Promise<MonitoringSummary> {
+    const count = (filter: QueryFilter<Device>) => this.model.countDocuments({ organizationId, ...filter });
+    const [online, offline, connecting, disconnected, problems] = await Promise.all([
+      count(isOnline()),
+      count(isOffline()),
+      count({ revokedAt: null, tokenHash: { $exists: false } }),
+      count({ revokedAt: { $ne: null } }),
+      count({ ...isOnline(), playbackProblem: { $ne: null } }),
+    ]);
+    return { devices: { online, offline, connecting, disconnected }, problems };
+  }
+
+  /** Devices that are offline or cannot play. */
+  async needingAttention(
+    organizationId: Types.ObjectId,
+    query: PageQueryDto,
+  ): Promise<Page<DeviceResponse>> {
+    const filter = {
+      organizationId,
+      $or: [isOffline(), { ...isOnline(), playbackProblem: { $ne: null } }],
+    };
+    const page = await paginate(this.model, filter, query, { name: 1 }, (device) => device);
     return { ...page, items: await this.toResponses(organizationId, page.items) };
   }
 
@@ -163,7 +197,7 @@ export class DevicesService implements OnModuleInit {
   }
 
   record(
-    action: 'device.paired' | 'device.updated' | 'device.disconnected' | 'device.removed',
+    action: Extract<AuditAction, `device.${string}`>,
     device: HydratedDocument<Device>,
     actor: AuthenticatedUser,
     changes?: object,
@@ -247,27 +281,19 @@ export class DevicesService implements OnModuleInit {
     return token;
   }
 
-  async heartbeat(
+  /** Stores what the TV says about itself. */
+  async report(
     device: HydratedDocument<Device>,
     report: HeartbeatDto,
     userAgent: string | undefined,
-  ): Promise<DeviceHeartbeatResponse> {
+  ): Promise<{ device: DeviceIdentity; rotateCredentials: boolean }> {
     await this.model.updateOne(
       { _id: device._id },
       { $set: { ...report, userAgent: userAgent?.slice(0, 300) ?? null, lastSeenAt: new Date() } },
       { timestamps: false },
     );
-    const [identity, revisions] = await Promise.all([
-      this.identity(device),
-      this.revisions(device.organizationId, [device]),
-    ]);
-    return {
-      device: identity,
-      rotateCredentials:
-        Date.now() - (device.tokenIssuedAt?.getTime() ?? 0) > TOKEN_ROTATION_AGE_MS,
-      playlistRevision: revisions.get(device._id.toString()) ?? null,
-      serverTime: new Date().toISOString(),
-    };
+    const tokenAge = Date.now() - (device.tokenIssuedAt?.getTime() ?? 0);
+    return { device: await this.identity(device), rotateCredentials: tokenAge > TOKEN_ROTATION_AGE_MS };
   }
 
   private async identity(device: HydratedDocument<Device>): Promise<DeviceIdentity> {
@@ -329,6 +355,19 @@ function toResponse(
     updatedAt: device.updatedAt.toISOString(),
   };
 }
+
+// The same rules as in `statusOf`, for queries.
+const onlineSince = () => new Date(Date.now() - ONLINE_WINDOW_MS);
+const isOnline = (): QueryFilter<Device> => ({
+  revokedAt: null,
+  tokenHash: { $exists: true },
+  lastSeenAt: { $gt: onlineSince() },
+});
+const isOffline = (): QueryFilter<Device> => ({
+  revokedAt: null,
+  tokenHash: { $exists: true },
+  lastSeenAt: { $not: { $gt: onlineSince() } },
+});
 
 function statusOf(device: Device): DeviceStatus {
   if (device.revokedAt) return 'disconnected';

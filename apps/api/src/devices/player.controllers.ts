@@ -1,8 +1,7 @@
-import { Body, Controller, Headers, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type {
   DeviceCredentialsResponse,
-  DeviceHeartbeatResponse,
   DevicePairingResponse,
   DevicePairingStatusResponse,
 } from '@signage/shared-types';
@@ -12,7 +11,7 @@ import { CurrentDevice, ForDevices } from './device-auth.guard.js';
 import { DevicePairingsService } from './device-pairings.service.js';
 import type { Device } from './device.schema.js';
 import { DevicesService } from './devices.service.js';
-import { HeartbeatDto, PairingStatusDto } from './dto/device.dto.js';
+import { PairingStatusDto } from './dto/device.dto.js';
 
 /** All TVs at a venue usually share one public IP address. */
 export const VENUE_LIMIT = { default: { limit: 3_000, ttl: 60_000 } };
@@ -42,16 +41,6 @@ export class DevicePairingsController {
 @Throttle(VENUE_LIMIT)
 export class DeviceController {
   constructor(private readonly devices: DevicesService) {}
-
-  @Post('heartbeat')
-  @HttpCode(HttpStatus.OK)
-  heartbeat(
-    @CurrentDevice() device: HydratedDocument<Device>,
-    @Body() dto: HeartbeatDto,
-    @Headers('user-agent') userAgent?: string,
-  ): Promise<DeviceHeartbeatResponse> {
-    return this.devices.heartbeat(device, dto, userAgent);
-  }
 
   @Post('credentials/rotate')
   @HttpCode(HttpStatus.OK)

@@ -42,7 +42,9 @@ export class ContentSync {
   private wanted: string | null | undefined;
   /** True when files of the active manifest may be missing. */
   private incomplete = false;
-  /** Goes up when the TV is unpaired, which makes work in progress worthless. */
+  /** True when the manifest has to be fetched even if its revision is the same. */
+  private refetch = false;
+  /** Goes up when everything is cleared, which makes work in progress worthless. */
   private epoch = 0;
   /** Work runs strictly one after the other. */
   private work: Promise<void> = Promise.resolve();
@@ -84,7 +86,13 @@ export class ContentSync {
     this.incomplete = true;
   };
 
-  /** Forgets everything when the TV is unpaired. */
+  /** Makes the next request fetch the manifest and check the files again. */
+  readonly recheck = (): void => {
+    this.refetch = true;
+    this.incomplete = true;
+  };
+
+  /** Forgets everything, for example when the TV is unpaired. */
   clear(): Promise<void> {
     this.epoch += 1;
     this.wanted = undefined;
@@ -101,7 +109,7 @@ export class ContentSync {
       const next =
         target === null
           ? NOTHING
-          : upToDate && active
+          : upToDate && active && !this.refetch
             ? active
             : await this.api!.manifest();
       if (!isCurrent()) return;
@@ -112,6 +120,7 @@ export class ContentSync {
       if (next !== active) await this.options.store.saveManifest(next);
       if (!isCurrent()) return;
       this.incomplete = false;
+      this.refetch = false;
       this.setState({ manifest: next, download: null, problem: null });
       await this.options.store.deleteFilesExcept(hashes(next));
     } catch (error) {

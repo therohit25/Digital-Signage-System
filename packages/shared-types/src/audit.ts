@@ -10,6 +10,7 @@ export type AuditAction =
   | 'location.deleted'
   | 'device.paired'
   | 'device.updated'
+  | 'device.command_sent'
   | 'device.disconnected'
   | 'device.removed'
   | 'device_group.created'

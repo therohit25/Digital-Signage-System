@@ -3,11 +3,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import {
+  canRestart,
   enableFullScreenOnInput,
   freeSpace,
   installOfflineStart,
   requestPersistentStorage,
 } from './browser';
+import { CommandRunner } from './commands/command-runner';
 import { ContentSync } from './content/content-sync';
 import { downloadFile } from './content/download-file';
 import { IndexedDbStore } from './content/indexed-db-store';
@@ -42,6 +44,13 @@ const scheduler = new Scheduler(clock.now, (playlist) => {
   session.syncNow();
 });
 
+const commandRunner = new CommandRunner({
+  canRestart,
+  restart: () => window.location.reload(),
+  sync: content.recheck,
+  clearFiles: () => void content.clear(),
+});
+
 const problem = () =>
   content.getState().problem ?? (engine.getState().failed ? ('playback_failed' as const) : null);
 
@@ -56,8 +65,10 @@ const session = new DeviceSession({
     playbackProblem: problem(),
   }),
   onPaired: () => void content.restore(),
-  onHeartbeat: ({ device }, { playlistRevision, serverTime }) => {
+  onHeartbeat: ({ device }, { playlistRevision, commands, serverTime }) => {
     if (clock.sync(serverTime)) scheduler.refresh();
+    // First, because the request below then does the work that commands ask for.
+    void commandRunner.run(device, commands);
     content.request(device, playlistRevision);
   },
   onUnpaired: () => void content.clear(),

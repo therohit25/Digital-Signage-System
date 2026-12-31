@@ -10,6 +10,8 @@ import type {
   CreateOrganizationRequest,
   CreatePlaylistRequest,
   CreateUserRequest,
+  DeviceCommandResponse,
+  DeviceCommandResultRequest,
   DeviceCredentialsResponse,
   DeviceGroupResponse,
   DeviceHeartbeatRequest,
@@ -19,12 +21,15 @@ import type {
   DevicePairingStatusRequest,
   DevicePairingStatusResponse,
   DeviceResponse,
+  DeviceUptime,
   LivenessResponse,
   LocationResponse,
   LoginRequest,
   LoginResponse,
   MediaResponse,
   MediaUrlResponse,
+  MonitoringSummary,
+  OnlinePeriod,
   OrganizationResponse,
   Page,
   PageQuery,
@@ -36,6 +41,7 @@ import type {
   ResetPasswordRequest,
   SaveScheduleRequest,
   ScheduleResponse,
+  SendDeviceCommandRequest,
   SetPlaylistItemsRequest,
   UpdateDeviceGroupRequest,
   UpdateDeviceRequest,
@@ -139,11 +145,30 @@ export interface ApiClient {
   };
   devices: {
     list(organizationId: string, query?: PageQuery): Promise<Page<DeviceResponse>>;
+    get(organizationId: string, deviceId: string): Promise<DeviceResponse>;
     pair(organizationId: string, body: PairDeviceRequest): Promise<DeviceResponse>;
     repair(organizationId: string, deviceId: string, body: RepairDeviceRequest): Promise<DeviceResponse>;
     update(organizationId: string, deviceId: string, body: UpdateDeviceRequest): Promise<DeviceResponse>;
     disconnect(organizationId: string, deviceId: string): Promise<void>;
     remove(organizationId: string, deviceId: string): Promise<void>;
+    commands(
+      organizationId: string,
+      deviceId: string,
+      query?: PageQuery,
+    ): Promise<Page<DeviceCommandResponse>>;
+    sendCommand(
+      organizationId: string,
+      deviceId: string,
+      body: SendDeviceCommandRequest,
+    ): Promise<DeviceCommandResponse>;
+    /** Newest first. */
+    history(organizationId: string, deviceId: string, query?: PageQuery): Promise<Page<OnlinePeriod>>;
+    uptime(organizationId: string, deviceId: string): Promise<DeviceUptime>;
+  };
+  monitoring: {
+    summary(organizationId: string): Promise<MonitoringSummary>;
+    /** Devices that are offline or cannot play. */
+    attention(organizationId: string, query?: PageQuery): Promise<Page<DeviceResponse>>;
   };
   /** Called by a TV that has no credentials yet. */
   devicePairings: {
@@ -156,6 +181,7 @@ export interface ApiClient {
     rotateCredentials(): Promise<DeviceCredentialsResponse>;
     manifest(): Promise<DeviceManifest>;
     mediaUrl(mediaId: string): Promise<MediaUrlResponse>;
+    completeCommand(commandId: string, body: DeviceCommandResultRequest): Promise<void>;
   };
   auditLogs: {
     list(organizationId: string, query?: PageQuery): Promise<Page<AuditLogResponse>>;
@@ -297,6 +323,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
     devices: {
       list: (id, query) => send('GET', `${organizationPath(id, 'devices')}${queryString(query)}`),
+      get: (id, deviceId) => send('GET', organizationPath(id, 'devices', deviceId)),
       pair: (id, body) => send('POST', organizationPath(id, 'devices'), { body }),
       repair: (id, deviceId, body) =>
         send('POST', organizationPath(id, 'devices', deviceId, 'pair'), { body }),
@@ -305,6 +332,18 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       disconnect: (id, deviceId) =>
         send('POST', organizationPath(id, 'devices', deviceId, 'disconnect')),
       remove: (id, deviceId) => send('DELETE', organizationPath(id, 'devices', deviceId)),
+      commands: (id, deviceId, query) =>
+        send('GET', `${organizationPath(id, 'devices', deviceId, 'commands')}${queryString(query)}`),
+      sendCommand: (id, deviceId, body) =>
+        send('POST', organizationPath(id, 'devices', deviceId, 'commands'), { body }),
+      history: (id, deviceId, query) =>
+        send('GET', `${organizationPath(id, 'devices', deviceId, 'history')}${queryString(query)}`),
+      uptime: (id, deviceId) => send('GET', organizationPath(id, 'devices', deviceId, 'uptime')),
+    },
+    monitoring: {
+      summary: (id) => send('GET', organizationPath(id, 'monitoring', 'summary')),
+      attention: (id, query) =>
+        send('GET', `${organizationPath(id, 'monitoring', 'attention')}${queryString(query)}`),
     },
     devicePairings: {
       create: () => send('POST', '/device-pairings'),
@@ -315,6 +354,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       rotateCredentials: () => send('POST', '/device/credentials/rotate'),
       manifest: () => send('GET', '/device/manifest'),
       mediaUrl: (mediaId) => send('GET', `/device/media/${encodeURIComponent(mediaId)}/url`),
+      completeCommand: (commandId, body) =>
+        send('POST', `/device/commands/${encodeURIComponent(commandId)}/result`, { body }),
     },
     auditLogs: {
       list: (id, query) => send('GET', `${organizationPath(id, 'audit-logs')}${queryString(query)}`),

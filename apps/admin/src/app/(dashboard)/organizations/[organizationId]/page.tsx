@@ -2,5 +2,5 @@ import { redirect } from 'next/navigation';
 
 export default async function OrganizationPage({ params }: PageProps<'/organizations/[organizationId]'>) {
   const { organizationId } = await params;
-  redirect(`/organizations/${encodeURIComponent(organizationId)}/locations`);
+  redirect(`/organizations/${encodeURIComponent(organizationId)}/overview`);
 }

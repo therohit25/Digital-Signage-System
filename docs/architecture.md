@@ -1,7 +1,5 @@
 # Architecture
 
-Sections marked **Planned** describe agreed design that is not built yet.
-
 ## Overview
 
 ```
@@ -32,7 +30,7 @@ Player (Vite, TV) ────────┘                    │
 
 ### Modules
 
-Built: Auth, Users, Organizations, Locations, Devices, Media, Playlists, Schedules and Synchronization, plus Sessions, Storage and Audit, which the others use. **Planned:** Commands and Monitoring. Playback happens in the player, so it needs no API module. A module uses another module's exported service, never its Mongoose model. `ObjectStorage` hides Supabase, so it can be replaced.
+Built: Auth, Users, Organizations, Locations, Devices, Media, Playlists, Schedules, Commands, Monitoring and Synchronization, plus Sessions, Storage and Audit, which the others use. Playback happens in the player, so it needs no API module. A module uses another module's exported service, never its Mongoose model. `ObjectStorage` hides Supabase, so it can be replaced.
 
 ### Authentication
 
@@ -64,7 +62,7 @@ Pairing:
 - The API asks TVs to rotate tokens older than 30 days. The old token works until the new one is used.
 - Disconnecting a device revokes its token. Pairing it again keeps the device record, so a replaced TV keeps its name and location.
 - Device tokens and user sessions are separate: neither works on the other's routes.
-- TVs report every 60 seconds. A device counts as offline after 150 seconds without a report. Only the latest report is kept; the `device_heartbeats` history is **planned** with Monitoring.
+- TVs report every 60 seconds. A device counts as offline after 150 seconds without a report.
 - A location cannot be deleted while devices belong to it.
 
 ### Media
@@ -96,6 +94,19 @@ Pairing:
 - TVs receive schedules 14 days before they start, and drop them two days after they end. This limits the storage they need. A TV that is offline for longer misses schedules that start later.
 - `SynchronizationModule` builds on Devices and Schedules, so it gives `DevicesService` the function that computes revisions. This avoids a circular import.
 
+### Commands
+
+- Every heartbeat answer contains the commands that wait for the TV, until it reports a result. They expire after 24 hours, so that a TV returning after days does not suddenly restart.
+- The TV carries out each command once. It reports a restart *before* restarting, because a lost report would otherwise restart it again and again. "Done" therefore means that the TV has accepted the command.
+- The player refuses to restart when it could not load again, because the TV would be left on an error page.
+
+### Monitoring
+
+- `device_heartbeats` holds one document per unbroken period online, not one per heartbeat. For 100 TVs, that saves about 144,000 documents a day. A new period starts after 150 seconds of silence or when the reported problem changes.
+- Uptime counts from the first recorded connection.
+- MongoDB deletes periods and commands after 90 days.
+- Nobody is notified when a TV goes offline. That would need an email or messaging service.
+
 ### Audit log
 
 Sign-ins and changes are stored in `audit_logs` without passwords. Entries are kept indefinitely. IP addresses are not recorded, because the API sees only the admin server's address.
@@ -121,6 +132,7 @@ None of these parts depends on React:
 | `ContentStore` | Stores files and the active manifest, today in IndexedDB |
 | `Scheduler` | Picks the playlist for the current minute |
 | `Clock` | Corrects the TV's clock with the server time from each heartbeat |
+| `CommandRunner` | Carries out commands from the dashboard |
 | `PlaybackEngine` | Decides what is on screen and when it changes |
 
 - The current manifest stays in use until every file of the next one is stored and verified. A TV therefore needs room for both, including all scheduled playlists.

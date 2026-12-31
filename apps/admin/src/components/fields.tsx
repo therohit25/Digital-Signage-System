@@ -10,6 +10,7 @@ import {
   NativeSelectOption,
 } from '@/components/ui/native-select';
 import type { Choice } from '@/lib/all-pages';
+import { WEEKDAYS } from '@/lib/format';
 
 export function TextField({
   label,
@@ -171,6 +172,22 @@ export function ScheduleFields({
           )}
         </NativeSelect>
       </div>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Weekdays</legend>
+        <div className="flex justify-between gap-2 text-sm">
+          {WEEKDAYS.map((name, index) => (
+            <label key={name} className="flex flex-col items-center gap-1">
+              <input
+                type="checkbox"
+                name="days"
+                value={index + 1}
+                defaultChecked={schedule?.days.includes(index + 1) ?? true}
+              />
+              {name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="grid grid-cols-2 gap-4">
         <TextField
           label="First day"
@@ -190,8 +207,8 @@ export function ScheduleFields({
         <TextField label="Until" name="endTime" type="time" defaultValue={schedule?.endTime ?? '17:00'} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Applies every day between these times, in the time zone of each TV&apos;s location. If “Until” is
-        earlier than “From”, it ends the next day. If both are the same, it runs all day.
+        Applies on these weekdays between these times, in the time zone of each TV&apos;s location. If
+        “Until” is earlier than “From”, it ends the next day. If both are the same, it runs all day.
       </p>
       <TextField
         label="Priority"

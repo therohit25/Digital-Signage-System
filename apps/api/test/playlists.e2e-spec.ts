@@ -230,6 +230,7 @@ describe('playlists and synchronization', () => {
         target: { type: 'device', id: device.id },
         startDate: '2026-01-01',
         endDate: null,
+        days: [1, 2, 3, 4, 5, 6, 7],
         startTime: '00:00',
         endTime: '00:00',
         priority: 5,

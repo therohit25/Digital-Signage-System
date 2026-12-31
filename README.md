@@ -2,7 +2,7 @@
 
 Manage images and videos centrally and play them on TV screens, including while a screen is offline.
 
-**Status:** Phase 6 (device groups and schedules). You can upload media, build playlists, and assign or schedule them for single TVs or groups. TVs also play and follow schedules without a network. Remote commands and monitoring history are still to come.
+**Status:** Phase 7 (remote control and monitoring). Every module of the specification is built; deployment comes next. You can upload media, build playlists, and assign or schedule them for single TVs or groups. TVs also play and follow schedules without a network.
 
 | Path | What it is |
 | --- | --- |
@@ -85,12 +85,24 @@ A device can be in one group. It plays the group's playlist unless it has one of
 
 A schedule shows a playlist on a device or group at certain times, and replaces the usual playlist while it applies.
 
-- It applies every day from the first to the last day, between two times. An end time before the start time means the next day.
+- It applies on the chosen weekdays from the first to the last day, between two times. An end time before the start time means the next day.
 - Times are those of each TV's location, so "9:00" is 9:00 in every store.
 - When schedules overlap, the highest priority wins. If equal, a schedule for one device wins over one for a group, then the newest.
 - A schedule with an empty playlist is ignored.
 
-### Offline use
+## Watch and control TVs
+
+The **Overview** tab counts TVs by status and lists those that are offline or cannot play. Click a device to see its times online over the last 90 days. Admins can also send it a command:
+
+| Command | Effect |
+| --- | --- |
+| Sync now | Fetches playlists and schedules again and downloads missing files |
+| Restart player | Loads the player again. Browsers leave full screen, unless the TV runs in kiosk mode. |
+| Clear files | Deletes all stored files and downloads them again. The screen shows no content meanwhile. |
+
+An online TV reacts within about a minute. Commands that an offline TV does not collect within 24 hours expire.
+
+## Offline use
 
 A TV plays its stored playlists and follows its schedules without a network. To also *start* without a network, the player must be opened once over HTTPS (or on `localhost`), because browsers store pages only then. This applies to production builds, not to `pnpm dev`.
 

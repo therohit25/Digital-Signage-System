@@ -16,6 +16,7 @@ import { PlaylistsService } from '../playlists/playlists.service.js';
 import type { SaveScheduleDto } from './dto/schedule.dto.js';
 import { Schedule } from './schedule.schema.js';
 
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Covers every time zone, plus a last night that runs into the next day. */
 const KEEP_AFTER_END_DAYS = 2;
@@ -115,7 +116,7 @@ export class SchedulesService implements OnModuleInit {
     await this.playlists.assertExists(organizationId, fields.playlistId);
     if (target.type === 'group') await this.groups.assertExists(organizationId, target.id);
     else await this.devices.assertExists(organizationId, target.id);
-    return { ...fields, targetType: target.type, targetId: target.id };
+    return { ...fields, days: fields.days.toSorted(), targetType: target.type, targetId: target.id };
   }
 
   private async finish(
@@ -124,11 +125,12 @@ export class SchedulesService implements OnModuleInit {
     actor: AuthenticatedUser,
   ): Promise<ScheduleResponse> {
     const [response] = await this.toResponses(schedule.organizationId, [schedule]);
-    const { playlistName, target, startDate, endDate, startTime, endTime, priority } = response!;
+    const { playlistName, target, startDate, endDate, days, startTime, endTime, priority } = response!;
     await this.record(action, schedule, actor, {
       playlist: playlistName,
       [target.type]: target.name,
       dates: `${startDate} to ${endDate ?? 'no end'}`,
+      weekdays: days.map((day) => WEEKDAYS[day - 1]).join(' '),
       times: `${startTime} to ${endTime}`,
       priority,
     });
@@ -167,7 +169,7 @@ export class SchedulesService implements OnModuleInit {
     return schedules.map((schedule) => {
       const playlistId = schedule.playlistId.toString();
       const id = schedule.targetId.toString();
-      const { targetType: type, name, startDate, endDate, startTime, endTime, priority } = schedule;
+      const { targetType: type, name, startDate, endDate, days, startTime, endTime, priority } = schedule;
       return {
         id: schedule._id.toString(),
         name,
@@ -180,6 +182,7 @@ export class SchedulesService implements OnModuleInit {
         },
         startDate,
         endDate,
+        days: [...days],
         startTime,
         endTime,
         priority,

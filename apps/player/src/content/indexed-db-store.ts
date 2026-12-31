@@ -4,7 +4,7 @@ import { type ContentStore, StorageFullError } from './content-store';
 const FILES = 'files';
 const STATE = 'state';
 /** Change the name when the format changes: TVs then download the manifest again. */
-const MANIFEST = 'manifest-2';
+const MANIFEST = 'manifest-3';
 
 export class IndexedDbStore implements ContentStore {
   private database: Promise<IDBDatabase> | null = null;

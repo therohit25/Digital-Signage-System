@@ -5,7 +5,7 @@ import { Pagination } from '@/components/pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { deleteSchedule, saveSchedule } from '@/lib/actions';
 import { choices } from '@/lib/all-pages';
-import { formatDay } from '@/lib/format';
+import { formatDay, formatWeekdays } from '@/lib/format';
 import { pageNumber } from '@/lib/pagination';
 import { canManage, getSessionApi, orNotFound, requireUser } from '@/lib/session';
 
@@ -76,7 +76,9 @@ export default async function SchedulesPage({
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div>{timesText(schedule)}</div>
+                  <div>
+                    {formatWeekdays(schedule.days)}, {timesText(schedule)}
+                  </div>
                   <div className="text-muted-foreground">{datesText(schedule)}</div>
                 </TableCell>
                 <TableCell>{schedule.priority}</TableCell>
@@ -115,7 +117,7 @@ export default async function SchedulesPage({
 }
 
 function timesText({ startTime, endTime }: ScheduleResponse): string {
-  if (startTime === endTime) return startTime === '00:00' ? 'All day' : `24 hours from ${startTime}`;
+  if (startTime === endTime) return startTime === '00:00' ? 'all day' : `24 hours from ${startTime}`;
   return `${startTime} to ${endTime}${endTime < startTime ? ' (next day)' : ''}`;
 }
 

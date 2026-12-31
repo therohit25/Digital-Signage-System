@@ -1,7 +1,7 @@
 export type ScheduleTargetType = 'device' | 'group';
 
 /**
- * When a schedule applies: every day from `startDate` to `endDate`, between two times.
+ * When a schedule applies: on the chosen weekdays from `startDate` to `endDate`, between two times.
  * Dates and times are local to the TV, in the time zone of its location.
  */
 export interface ScheduleWindow {
@@ -9,6 +9,8 @@ export interface ScheduleWindow {
   startDate: string;
   /** Inclusive. Null means it never ends. */
   endDate: string | null;
+  /** 1 is Monday, 7 is Sunday. A time past midnight belongs to the day it started. */
+  days: number[];
   /** For example `09:00`. */
   startTime: string;
   /** Exclusive. Not later than `startTime` means it ends on the next day. */

@@ -5,7 +5,13 @@ import type { CredentialStore, StoredCredentials } from './credential-store';
 import { DeviceSession } from './device-session';
 
 const device: DeviceIdentity = { id: '1', name: 'Entrance TV', locationName: 'Lobby' };
-const heartbeatAnswer = { device, rotateCredentials: false, playlistRevision: 'p:1', serverTime: '' };
+const heartbeatAnswer = {
+  device,
+  rotateCredentials: false,
+  playlistRevision: 'p:1',
+  commands: [],
+  serverTime: '',
+};
 const offline = new ApiError('The API could not be reached', 0);
 const answer = (status: number, code: string) => new ApiError(code, status, { code });
 

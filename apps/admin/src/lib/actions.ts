@@ -4,6 +4,7 @@ import { ApiError, type ApiClient } from '@signage/api-client';
 import type {
   CreateMediaRequest,
   CreateMediaResponse,
+  DeviceCommandType,
   MediaUrlResponse,
   OrganizationRole,
   OrganizationStatus,
@@ -161,6 +162,7 @@ export async function saveSchedule(
     target: { type: type as ScheduleTargetType, id },
     startDate: text(form, 'startDate'),
     endDate: text(form, 'endDate') || null,
+    days: form.getAll('days').map(Number),
     startTime: text(form, 'startTime'),
     endTime: text(form, 'endTime'),
     priority: Number(text(form, 'priority')),
@@ -178,6 +180,14 @@ export async function deleteSchedule(organizationId: string, scheduleId: string)
 
 export async function disconnectDevice(organizationId: string, deviceId: string): Promise<ActionResult> {
   return run((api) => api.devices.disconnect(organizationId, deviceId));
+}
+
+export async function sendDeviceCommand(
+  organizationId: string,
+  deviceId: string,
+  type: DeviceCommandType,
+): Promise<ActionResult> {
+  return run((api) => api.devices.sendCommand(organizationId, deviceId, { type }));
 }
 
 export async function removeDevice(organizationId: string, deviceId: string): Promise<ActionResult> {

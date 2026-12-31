@@ -39,6 +39,14 @@ export class DevicesController {
     return this.devices.list(organizationId, query);
   }
 
+  @Get(':deviceId')
+  get(
+    @Param('organizationId', ParseObjectIdPipe) organizationId: Types.ObjectId,
+    @Param('deviceId', ParseObjectIdPipe) deviceId: Types.ObjectId,
+  ): Promise<DeviceResponse> {
+    return this.devices.get(organizationId, deviceId);
+  }
+
   @Post()
   @Roles('super_admin', 'org_admin')
   @LimitCredentials()

@@ -20,6 +20,7 @@ function playing(at: string, schedules: Partial<ManifestSchedule>[], timezone = 
       playlistId: 'a',
       startDate: '2026-06-10',
       endDate: '2026-06-12',
+      days: [1, 2, 3, 4, 5, 6, 7],
       startTime: '09:00',
       endTime: '17:00',
       ...schedule,
@@ -56,6 +57,24 @@ describe('activePlaylist', () => {
     ['2026-06-13T22:00Z', 'default'],
   ])('runs past midnight into the day after the last one: %s', (at, expected) => {
     expect(playing(at, [{ startTime: '22:00', endTime: '02:00' }])).toBe(expected);
+  });
+
+  // 5 June 2026 is a Friday.
+  it.each([
+    ['2026-06-05T12:00Z', 'a'],
+    ['2026-06-06T12:00Z', 'default'],
+    ['2026-06-07T12:00Z', 'a'],
+    ['2026-06-08T12:00Z', 'default'],
+  ])('applies on the chosen weekdays only: %s', (at, expected) => {
+    expect(playing(at, [{ startDate: '2026-06-01', days: [5, 7] }])).toBe(expected);
+  });
+
+  it('counts the hours after midnight to the weekday before', () => {
+    const night = [{ startDate: '2026-06-01', days: [5], startTime: '22:00', endTime: '02:00' }];
+    expect(playing('2026-06-05T01:00Z', night)).toBe('default');
+    expect(playing('2026-06-05T23:00Z', night)).toBe('a');
+    expect(playing('2026-06-06T01:00Z', night)).toBe('a');
+    expect(playing('2026-06-06T23:00Z', night)).toBe('default');
   });
 
   it('covers whole days when both times are the same', () => {

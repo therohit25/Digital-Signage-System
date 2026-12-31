@@ -1,3 +1,5 @@
+import type { DeviceCommand } from './commands.js';
+
 /**
  * - `connecting`: paired, but the TV has not used its credentials yet.
  * - `disconnected`: credentials revoked. The TV must be paired again.
@@ -95,6 +97,7 @@ export interface DeviceHeartbeatResponse {
   rotateCredentials: boolean;
   /** When this differs from what the TV has, it should fetch its manifest. */
   playlistRevision: string | null;
+  commands: DeviceCommand[];
   /** Lets TVs with a wrong clock follow their schedules. */
   serverTime: string;
 }

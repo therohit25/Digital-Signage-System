@@ -14,7 +14,7 @@ const manifest = (change: Partial<DeviceManifest> = {}): DeviceManifest => ({
   timezone: 'UTC',
   defaultPlaylistId: 'day',
   schedules: [
-    { playlistId: 'lunch', startDate: '2026-06-10', endDate: null, startTime: '12:00', endTime: '13:00' },
+    { playlistId: 'lunch', startDate: '2026-06-10', endDate: null, days: [3], startTime: '12:00', endTime: '13:00' },
   ],
   playlists: [playlist('day'), playlist('lunch')],
   ...change,

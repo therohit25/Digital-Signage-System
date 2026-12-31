@@ -19,6 +19,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   'location.deleted': 'Deleted location',
   'device.paired': 'Paired device',
   'device.updated': 'Updated device',
+  'device.command_sent': 'Sent command to device',
   'device.disconnected': 'Disconnected device',
   'device.removed': 'Removed device',
   'device_group.created': 'Created group',

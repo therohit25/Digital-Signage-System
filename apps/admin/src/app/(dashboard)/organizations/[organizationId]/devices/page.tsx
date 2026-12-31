@@ -1,12 +1,11 @@
-import type { DeviceResponse, DeviceStatus, PlaybackProblem } from '@signage/shared-types';
+import type { DeviceResponse } from '@signage/shared-types';
 import Link from 'next/link';
-import type { ComponentProps } from 'react';
 import { AutoRefresh } from '@/components/auto-refresh';
+import { DevicePlaylist, DeviceStatusBadge } from '@/components/device-status';
 import { ChoiceField, PairingCodeField, TextField } from '@/components/fields';
 import { FormDialog } from '@/components/form-dialog';
 import { LocalTime } from '@/components/local-time';
 import { Pagination } from '@/components/pagination';
-import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { disconnectDevice, pairDevice, removeDevice, repairDevice, updateDevice } from '@/lib/actions';
 import { type Choice, choices } from '@/lib/all-pages';
@@ -15,19 +14,6 @@ import { pageNumber } from '@/lib/pagination';
 import { canManage, getSessionApi, orNotFound, requireUser } from '@/lib/session';
 
 export const metadata = { title: 'Devices' };
-
-const STATUS: Record<DeviceStatus, { label: string; variant: ComponentProps<typeof Badge>['variant'] }> = {
-  online: { label: 'Online', variant: 'default' },
-  connecting: { label: 'Connecting', variant: 'secondary' },
-  offline: { label: 'Offline', variant: 'destructive' },
-  disconnected: { label: 'Not paired', variant: 'outline' },
-};
-
-const PROBLEMS: Record<PlaybackProblem, string> = {
-  storage_full: 'Not enough storage on the TV',
-  download_failed: 'Download failed, retrying',
-  playback_failed: 'The TV cannot play these files',
-};
 
 export default async function DevicesPage({
   params,
@@ -92,7 +78,12 @@ export default async function DevicesPage({
             {devices.items.map((device) => (
               <TableRow key={device.id}>
                 <TableCell>
-                  <div className="font-medium">{device.name}</div>
+                  <Link
+                    href={`/organizations/${organizationId}/devices/${device.id}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {device.name}
+                  </Link>
                   <div className="text-muted-foreground">{deviceDetails(device)}</div>
                 </TableCell>
                 <TableCell>
@@ -100,11 +91,10 @@ export default async function DevicesPage({
                   <div className="text-muted-foreground">{device.groupName}</div>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={STATUS[device.status].variant}>{STATUS[device.status].label}</Badge>
+                  <DeviceStatusBadge status={device.status} />
                 </TableCell>
                 <TableCell>
-                  <div>{playlistText(device)}</div>
-                  <div className="text-muted-foreground">{playbackText(device)}</div>
+                  <DevicePlaylist device={device} />
                 </TableCell>
                 <TableCell>{device.lastSeenAt ? <LocalTime value={device.lastSeenAt} /> : 'Never'}</TableCell>
                 {manage && (
@@ -206,16 +196,4 @@ function DeviceActions({
       />
     </div>
   );
-}
-
-/** What is on screen now if the TV is connected, else what it plays by default. */
-function playlistText({ status, activePlaylistName, playlistName }: DeviceResponse): string {
-  return (status === 'online' ? activePlaylistName : null) ?? playlistName ?? 'None';
-}
-
-function playbackText({ status, playlistUpToDate, playbackProblem }: DeviceResponse): string {
-  // Reports from a TV that is not connected say nothing about now.
-  if (playlistUpToDate === null || status !== 'online') return '';
-  if (playbackProblem) return PROBLEMS[playbackProblem];
-  return playlistUpToDate ? 'Up to date' : 'Updating';
 }

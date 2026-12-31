@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import { Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
-import type { DeviceManifest, MediaUrlResponse } from '@signage/shared-types';
+import type { DeviceHeartbeatResponse, DeviceManifest, MediaUrlResponse } from '@signage/shared-types';
 import type { HydratedDocument, Types } from 'mongoose';
+import { CommandsService } from '../commands/commands.service.js';
 import { DeviceGroupsService } from '../devices/device-groups.service.js';
 import type { Device } from '../devices/device.schema.js';
 import { defaultPlaylistId, DevicesService } from '../devices/devices.service.js';
+import type { HeartbeatDto } from '../devices/dto/device.dto.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { MediaService } from '../media/media.service.js';
+import { MonitoringService } from '../monitoring/monitoring.service.js';
 import { PlaylistsService, revisionOf } from '../playlists/playlists.service.js';
 import { SchedulesService } from '../schedules/schedules.service.js';
 
@@ -23,6 +26,8 @@ export class SynchronizationService implements OnModuleInit {
     private readonly playlists: PlaylistsService,
     private readonly schedules: SchedulesService,
     private readonly media: MediaService,
+    private readonly commands: CommandsService,
+    private readonly monitoring: MonitoringService,
   ) {}
 
   onModuleInit(): void {
@@ -30,6 +35,20 @@ export class SynchronizationService implements OnModuleInit {
       const plans = await this.plans(organizationId, devices);
       return new Map(devices.map(({ _id }, index) => [_id.toString(), plans[index]!.revision]));
     };
+  }
+
+  async heartbeat(
+    device: HydratedDocument<Device>,
+    report: HeartbeatDto,
+    userAgent: string | undefined,
+  ): Promise<DeviceHeartbeatResponse> {
+    const [answer, { revision }, commands] = await Promise.all([
+      this.devices.report(device, report, userAgent),
+      this.plan(device),
+      this.commands.pending(device._id),
+      this.monitoring.record(device, report.playbackProblem),
+    ]);
+    return { ...answer, playlistRevision: revision, commands, serverTime: new Date().toISOString() };
   }
 
   async manifest(device: HydratedDocument<Device>): Promise<DeviceManifest> {
@@ -82,10 +101,11 @@ export class SynchronizationService implements OnModuleInit {
       const content = {
         timezone: timezones.get(device.locationId.toString()) ?? 'UTC',
         defaultPlaylistId: playlists.get(String(defaults[index]))?.id ?? null,
-        schedules: own.map(({ playlistId, startDate, endDate, startTime, endTime }) => ({
+        schedules: own.map(({ playlistId, startDate, endDate, days, startTime, endTime }) => ({
           playlistId: playlistId.toString(),
           startDate,
           endDate,
+          days: [...days],
           startTime,
           endTime,
         })),

@@ -46,6 +46,7 @@ export default async function OrganizationLayout({
         )}
       </div>
       <nav aria-label="Organization" className="flex flex-wrap gap-x-6 border-b">
+        <NavLink href={`${base}/overview`}>Overview</NavLink>
         <NavLink href={`${base}/devices`}>Devices</NavLink>
         <NavLink href={`${base}/groups`}>Groups</NavLink>
         <NavLink href={`${base}/schedules`}>Schedules</NavLink>

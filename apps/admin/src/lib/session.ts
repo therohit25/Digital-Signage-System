@@ -48,7 +48,7 @@ export async function requireUser(): Promise<AuthenticatedUser> {
 export const canManage = (user: AuthenticatedUser) => user.role !== 'viewer';
 
 export const homePath = (user: AuthenticatedUser) =>
-  user.organizationId ? `/organizations/${user.organizationId}/locations` : '/organizations';
+  user.organizationId ? `/organizations/${user.organizationId}/overview` : '/organizations';
 
 /** Shows the "not found" page when the API denies access or has no such record. */
 export async function orNotFound<T>(request: Promise<T>): Promise<T> {

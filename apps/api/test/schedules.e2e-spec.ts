@@ -6,6 +6,7 @@ import { createTestApp, type TestApp } from './create-test-app.js';
 
 const TEMPORARY = 'temporary-password';
 const PASSWORD = 'a-much-better-password';
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 const UNKNOWN_ID = '0123456789abcdef01234567';
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -53,6 +54,7 @@ describe('device groups and schedules', () => {
     target: { type: 'device', id: devices[0]!.id },
     startDate: day(-1),
     endDate: null,
+    days: EVERY_DAY,
     startTime: '09:00',
     endTime: '17:00',
     priority: 5,
@@ -152,7 +154,7 @@ describe('device groups and schedules', () => {
         timezone: 'Asia/Kolkata',
         defaultPlaylistId: menu,
         schedules: [
-          { playlistId: offer, startDate: day(-1), endDate: day(3), startTime: '09:00', endTime: '17:00' },
+          { playlistId: offer, startDate: day(-1), endDate: day(3), days: EVERY_DAY, startTime: '09:00', endTime: '17:00' },
         ],
       });
       const { serverTime } = await heartbeat();
@@ -204,12 +206,28 @@ describe('device groups and schedules', () => {
     });
   });
 
+  it('stores weekdays in order, and treats older schedules as daily', async () => {
+    const id = await createSchedule({ days: [5, 1, 3] });
+    const before = await manifest();
+    expect(before.schedules[0]?.days).toEqual([1, 3, 5]);
+    await call('put', `${base}/schedules/${id}`, superAdmin, schedule({ days: [1, 3] })).expect(200);
+    expect((await manifest()).revision).not.toBe(before.revision);
+
+    await testApp.connection.collection('schedules').updateMany({}, { $unset: { days: 1 } });
+    expect((await manifest()).schedules[0]?.days).toEqual(EVERY_DAY);
+  });
+
   it('rejects impossible schedules', async () => {
     const invalid = [
       { startDate: '2026-02-30' },
       { startDate: '2026-1-5' },
       { startDate: day(2), endDate: day(1) },
       { endDate: undefined },
+      { days: undefined },
+      { days: [] },
+      { days: [0] },
+      { days: [8] },
+      { days: [1, 1] },
       { startTime: '24:00' },
       { endTime: '9:00' },
       { priority: 0 },

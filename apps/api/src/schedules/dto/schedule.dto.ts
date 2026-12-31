@@ -2,6 +2,9 @@ import type { SaveScheduleRequest, ScheduleTargetType } from '@signage/shared-ty
 import { applyDecorators } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
   IsDefined,
   IsIn,
   IsInt,
@@ -51,6 +54,14 @@ export class SaveScheduleDto implements SaveScheduleRequest {
   @ValidateIf((_object, value) => value !== null)
   @IsDay()
   endDate: string | null;
+
+  @IsArray()
+  @ArrayNotEmpty({ message: 'Choose at least one weekday' })
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(7, { each: true })
+  days: number[];
 
   @IsTime()
   startTime: string;

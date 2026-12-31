@@ -174,6 +174,29 @@ describe('ContentSync', () => {
     expect(downloaded(restarted.download)).toEqual(['media-a', 'media-b']);
   });
 
+  it('fetches the manifest and missing files again when told to', async () => {
+    const { sync, api, store, download, request } = setup();
+    await request('p:1');
+    store.files.delete('b');
+    download.mockClear();
+    sync.recheck();
+    await request('p:1');
+    expect(api.manifest).toHaveBeenCalledTimes(2);
+    expect(downloaded(download)).toEqual(['media-b']);
+    await request('p:1');
+    expect(api.manifest).toHaveBeenCalledTimes(2);
+  });
+
+  it('downloads everything again after clearing', async () => {
+    const { sync, download, request } = setup();
+    await request('p:1');
+    download.mockClear();
+    void sync.clear();
+    await request('p:1');
+    expect(downloaded(download)).toEqual(['media-a', 'media-b']);
+    expect(sync.getState().manifest?.revision).toBe('p:1');
+  });
+
   it('empties the TV when no playlist is assigned', async () => {
     const { sync, api, request, store } = setup();
     await request('p:1');

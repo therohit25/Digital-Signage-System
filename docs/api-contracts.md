@@ -49,6 +49,13 @@ All paths below start with `/organizations`. `:org` is an organization ID.
 | `PATCH /:org/locations/:id` | Admins | `name?`, `address?`, `timezone?` |
 | `DELETE /:org/locations/:id` | Admins | |
 | `GET /:org/devices` | Any | |
+| `GET /:org/devices/:id` | Any | |
+| `GET /:org/devices/:id/history` | Any | Times online, newest first. `endedAt` is null while online. |
+| `GET /:org/devices/:id/uptime` | Any | Returns `day` and `week`, from 0 to 1 |
+| `GET /:org/devices/:id/commands` | Admins | |
+| `POST /:org/devices/:id/commands` | Admins | `type` (`sync`, `restart`, `clear_files`) |
+| `GET /:org/monitoring/summary` | Any | Number of `devices` by status, and of `problems` |
+| `GET /:org/monitoring/attention` | Any | Devices that are offline or cannot play |
 | `POST /:org/devices` | Admins | `code`, `name`, `locationId` |
 | `POST /:org/devices/:id/pair` | Admins | `code` |
 | `PATCH /:org/devices/:id` | Admins | `name?`, `locationId?`, `groupId?`, `playlistId?` (null removes either) |
@@ -84,7 +91,7 @@ All paths below start with `/organizations`. `:org` is an organization ID.
 
 A device's `status` is `connecting` (paired, not yet used), `online`, `offline` or `disconnected` (must be paired again).
 
-A schedule looks like this. `target.type` is `device` or `group`, `endDate` may be null, and `priority` is 1 to 10. An `endTime` that is not later than `startTime` is on the next day.
+A schedule looks like this. `target.type` is `device` or `group`, `endDate` may be null, `days` are weekdays from 1 (Monday) to 7 (Sunday), and `priority` is 1 to 10. An `endTime` that is not later than `startTime` is on the next day.
 
 ```json
 {
@@ -93,6 +100,7 @@ A schedule looks like this. `target.type` is `device` or `group`, `endDate` may 
   "target": { "type": "group", "id": "…" },
   "startDate": "2026-12-01",
   "endDate": "2026-12-31",
+  "days": [1, 2, 3, 4, 5],
   "startTime": "12:00",
   "endTime": "14:00",
   "priority": 5
@@ -118,7 +126,8 @@ A paired TV sends its own token as `Authorization: Bearer <token>`:
 
 | Request | Body | Success |
 | --- | --- | --- |
-| `POST /device/heartbeat` | `playerVersion`, `screenSize` (`1920x1080`), `playlistRevision?`, `activePlaylistId?`, `playbackProblem?` | 200 `device`, `rotateCredentials`, `playlistRevision`, `serverTime` |
+| `POST /device/heartbeat` | `playerVersion`, `screenSize` (`1920x1080`), `playlistRevision?`, `activePlaylistId?`, `playbackProblem?` | 200 `device`, `rotateCredentials`, `playlistRevision`, `commands`, `serverTime` |
+| `POST /device/commands/:id/result` | `ok` | 204 |
 | `GET /device/manifest` | | 200 `revision`, `timezone`, `defaultPlaylistId`, `schedules` (most important first), `playlists` |
 | `GET /device/media/:id/url` | | 200 `url`, `expiresAt`. Only for files in the manifest. |
 | `POST /device/credentials/rotate` | | 200 `token` |
@@ -133,7 +142,7 @@ For a TV, 401 means its credentials are gone and it must pair again. 403 means t
 | 401 | Not signed in, or the session ended |
 | 403 | Role not allowed, account deactivated, or temporary password not yet replaced |
 | 404 | No such record, or it belongs to another organization |
-| 409 | Name or email already in use, a playlist changed by someone else, a record that is still in use, or a preview of a file that is not ready |
+| 409 | Name or email already in use, a playlist changed by someone else, a record that is still in use, a command for a device that is not paired, or a preview of a file that is not ready |
 | 429 | Too many requests |
 | 502 | Media storage is not responding |
 

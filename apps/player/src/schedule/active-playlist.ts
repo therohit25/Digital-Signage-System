@@ -21,8 +21,9 @@ export function activePlaylist(manifest: DeviceManifest, now: Date): ManifestPla
 }
 
 function applies(schedule: ScheduleWindow, { date, time }: LocalTime): boolean {
-  const { startDate, endDate, startTime, endTime } = schedule;
-  const startsOn = (day: string) => day >= startDate && (endDate === null || day <= endDate);
+  const { startDate, endDate, days, startTime, endTime } = schedule;
+  const startsOn = (day: string) =>
+    day >= startDate && (endDate === null || day <= endDate) && days.includes(weekday(day));
   if (startTime < endTime) return startsOn(date) && time >= startTime && time < endTime;
   // Runs past midnight, so the early hours belong to the day before.
   return (startsOn(date) && time >= startTime) || (startsOn(dayBefore(date)) && time < endTime);
@@ -58,6 +59,9 @@ function formatter(timeZone: string | undefined): Intl.DateTimeFormat {
     return formatter(undefined);
   }
 }
+
+/** 1 is Monday, 7 is Sunday. */
+const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
 
 function dayBefore(date: string): string {
   const day = new Date(`${date}T00:00:00Z`);

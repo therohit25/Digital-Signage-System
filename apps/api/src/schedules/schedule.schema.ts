@@ -29,6 +29,10 @@ export class Schedule {
   @Prop({ type: String, default: null })
   endDate: string | null;
 
+  /** 1 is Monday, 7 is Sunday. In ascending order. */
+  @Prop({ type: [Number], default: [1, 2, 3, 4, 5, 6, 7] })
+  days: number[];
+
   @Prop({ type: String, required: true })
   startTime: string;
 
