@@ -6,6 +6,13 @@ import type {
   CreateLocationRequest,
   CreateOrganizationRequest,
   CreateUserRequest,
+  DeviceCredentialsResponse,
+  DeviceHeartbeatRequest,
+  DeviceHeartbeatResponse,
+  DevicePairingResponse,
+  DevicePairingStatusRequest,
+  DevicePairingStatusResponse,
+  DeviceResponse,
   LivenessResponse,
   LocationResponse,
   LoginRequest,
@@ -13,8 +20,11 @@ import type {
   OrganizationResponse,
   Page,
   PageQuery,
+  PairDeviceRequest,
   ReadinessResponse,
+  RepairDeviceRequest,
   ResetPasswordRequest,
+  UpdateDeviceRequest,
   UpdateLocationRequest,
   UpdateOrganizationRequest,
   UpdateUserRequest,
@@ -65,6 +75,24 @@ export interface ApiClient {
     create(organizationId: string, body: CreateUserRequest): Promise<UserResponse>;
     update(organizationId: string, userId: string, body: UpdateUserRequest): Promise<UserResponse>;
     resetPassword(organizationId: string, userId: string, body: ResetPasswordRequest): Promise<void>;
+  };
+  devices: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<DeviceResponse>>;
+    pair(organizationId: string, body: PairDeviceRequest): Promise<DeviceResponse>;
+    repair(organizationId: string, deviceId: string, body: RepairDeviceRequest): Promise<DeviceResponse>;
+    update(organizationId: string, deviceId: string, body: UpdateDeviceRequest): Promise<DeviceResponse>;
+    disconnect(organizationId: string, deviceId: string): Promise<void>;
+    remove(organizationId: string, deviceId: string): Promise<void>;
+  };
+  /** Called by a TV that has no credentials yet. */
+  devicePairings: {
+    create(): Promise<DevicePairingResponse>;
+    status(body: DevicePairingStatusRequest): Promise<DevicePairingStatusResponse>;
+  };
+  /** Called by a paired TV, with its own token. */
+  device: {
+    heartbeat(body: DeviceHeartbeatRequest): Promise<DeviceHeartbeatResponse>;
+    rotateCredentials(): Promise<DeviceCredentialsResponse>;
   };
   auditLogs: {
     list(organizationId: string, query?: PageQuery): Promise<Page<AuditLogResponse>>;
@@ -171,6 +199,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       update: (id, userId, body) => send('PATCH', organizationPath(id, 'users', userId), { body }),
       resetPassword: (id, userId, body) =>
         send('POST', organizationPath(id, 'users', userId, 'reset-password'), { body }),
+    },
+    devices: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'devices')}${queryString(query)}`),
+      pair: (id, body) => send('POST', organizationPath(id, 'devices'), { body }),
+      repair: (id, deviceId, body) =>
+        send('POST', organizationPath(id, 'devices', deviceId, 'pair'), { body }),
+      update: (id, deviceId, body) =>
+        send('PATCH', organizationPath(id, 'devices', deviceId), { body }),
+      disconnect: (id, deviceId) =>
+        send('POST', organizationPath(id, 'devices', deviceId, 'disconnect')),
+      remove: (id, deviceId) => send('DELETE', organizationPath(id, 'devices', deviceId)),
+    },
+    devicePairings: {
+      create: () => send('POST', '/device-pairings'),
+      status: (body) => send('POST', '/device-pairings/status', { body }),
+    },
+    device: {
+      heartbeat: (body) => send('POST', '/device/heartbeat', { body }),
+      rotateCredentials: () => send('POST', '/device/credentials/rotate'),
     },
     auditLogs: {
       list: (id, query) => send('GET', `${organizationPath(id, 'audit-logs')}${queryString(query)}`),

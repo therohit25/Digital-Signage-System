@@ -86,6 +86,45 @@ export async function deleteLocation(organizationId: string, locationId: string)
   return run((api) => api.locations.delete(organizationId, locationId));
 }
 
+export async function pairDevice(organizationId: string, form: FormData): Promise<ActionResult> {
+  return run((api) =>
+    api.devices.pair(organizationId, {
+      code: text(form, 'code'),
+      name: text(form, 'name'),
+      locationId: text(form, 'locationId'),
+    }),
+  );
+}
+
+export async function repairDevice(
+  organizationId: string,
+  deviceId: string,
+  form: FormData,
+): Promise<ActionResult> {
+  return run((api) => api.devices.repair(organizationId, deviceId, { code: text(form, 'code') }));
+}
+
+export async function updateDevice(
+  organizationId: string,
+  deviceId: string,
+  form: FormData,
+): Promise<ActionResult> {
+  return run((api) =>
+    api.devices.update(organizationId, deviceId, {
+      name: text(form, 'name'),
+      locationId: text(form, 'locationId'),
+    }),
+  );
+}
+
+export async function disconnectDevice(organizationId: string, deviceId: string): Promise<ActionResult> {
+  return run((api) => api.devices.disconnect(organizationId, deviceId));
+}
+
+export async function removeDevice(organizationId: string, deviceId: string): Promise<ActionResult> {
+  return run((api) => api.devices.remove(organizationId, deviceId));
+}
+
 export async function createUser(organizationId: string, form: FormData): Promise<ActionResult> {
   return run((api) =>
     api.users.create(organizationId, {

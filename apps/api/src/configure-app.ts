@@ -13,7 +13,11 @@ export function configureApp(app: NestExpressApplication): void {
   // Render puts one proxy in front; without this, rate limits would see only its address.
   if (config.get('NODE_ENV', { infer: true }) === 'production') app.set('trust proxy', 1);
   app.use(helmet());
-  app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }) });
+  app.enableCors({
+    origin: config.get('CORS_ORIGINS', { infer: true }),
+    // Lets players reuse the preflight answer instead of sending one with every heartbeat.
+    maxAge: 3600,
+  });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

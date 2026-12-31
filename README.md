@@ -2,7 +2,7 @@
 
 Manage images and videos centrally and play them on TV screens, including while a screen is offline.
 
-**Status:** Phase 2 (accounts and tenancy). You can sign in and manage organizations, locations and users. There are no devices, media, playlists or schedules yet.
+**Status:** Phase 3 (device pairing). You can manage organizations, locations and users, pair TVs and see which are online. TVs do not play anything yet: media, playlists and schedules are still to come.
 
 | Path | What it is |
 | --- | --- |
@@ -51,10 +51,17 @@ To run one app, use `pnpm dev:api`, `pnpm dev:admin` or `pnpm dev:player`. After
 | Role | Can do |
 | --- | --- |
 | Super admin | Everything, in every organization. Created only with the command above. |
-| Admin | Manage locations and users, and see activity, in their own organization |
-| Viewer | See locations in their own organization |
+| Admin | Manage devices, locations and users, and see activity, in their own organization |
+| Viewer | See devices and locations in their own organization |
 
 There is no public sign-up and no password reset by email. An admin sets a temporary password instead. If a super admin is locked out, create another one with the command above.
+
+## Pair a TV
+
+1. Open the player on the TV, or at http://localhost:5173 to try it. It shows a code that is valid for 10 minutes.
+2. In the dashboard, open the organization's **Devices** tab, choose **Add device** and enter the code.
+
+The TV connects within a few seconds. The TV's browser must be able to reach the API address in `VITE_API_BASE_URL`, so `localhost` works only on the same computer. The player's own address must be listed in `CORS_ORIGINS`.
 
 ## Check
 

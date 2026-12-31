@@ -34,7 +34,7 @@ Supabase Storage is **planned**; everything else in the diagram is connected tod
 
 ### Modules
 
-Built: Auth, Users, Organizations, Locations, plus Sessions and Audit, which the others use. **Planned:** Devices, Media, Playlists, Schedules, Playback, Synchronization, Commands and Monitoring. A module uses another module's exported service, never its Mongoose model. Storage will sit behind an interface so that Supabase can be replaced.
+Built: Auth, Users, Organizations, Locations and Devices, plus Sessions and Audit, which the others use. **Planned:** Media, Playlists, Schedules, Playback, Synchronization, Commands and Monitoring. A module uses another module's exported service, never its Mongoose model. Storage will sit behind an interface so that Supabase can be replaced.
 
 ### Authentication
 
@@ -53,6 +53,22 @@ The admin's own server calls the API. It keeps the token in an HTTP-only cookie,
 - Services also filter every query by `organizationId`, so combining your own organization with another tenant's record finds nothing.
 - Routes require sign-in unless marked `@Public()`. Use `@Roles()` to restrict them further.
 
+### Devices
+
+Pairing:
+
+1. The TV asks for a pairing and gets a 6-character code to display and a secret to keep.
+2. An administrator enters the code, which creates the device and uses the code up.
+3. The TV polls with its secret and collects a token.
+
+- Codes and secrets expire after 10 minutes. Entering codes is limited to 60 attempts per session in 15 minutes.
+- MongoDB stores only hashes of secrets and tokens. A new token is held as pending until the TV first uses it, so a lost response never locks a TV out.
+- The API asks TVs to rotate tokens older than 30 days. The old token works until the new one is used.
+- Disconnecting a device revokes its token. Pairing it again keeps the device record, so a replaced TV keeps its name and location.
+- Device tokens and user sessions are separate: neither works on the other's routes.
+- TVs report every 60 seconds. A device counts as offline after 150 seconds without a report. Only the latest report is kept; the `device_heartbeats` history is **planned** with Monitoring.
+- A location cannot be deleted while devices belong to it.
+
 ### Audit log
 
 Sign-ins and changes are stored in `audit_logs` without passwords. Entries are kept indefinitely. IP addresses are not recorded, because the API sees only the admin server's address.
@@ -60,6 +76,12 @@ Sign-ins and changes are stored in `audit_logs` without passwords. Entries are k
 ## Player
 
 The build targets Chrome 69 syntax because smart TVs ship old browsers. Syntax is lowered but APIs are not polyfilled, and it has not been tried on a TV.
+
+`DeviceSession` handles pairing, credentials and heartbeats without depending on React.
+
+- It gives up its credentials only when our own API answers 401. Network failures, server errors and Wi-Fi sign-in pages never unpair a TV.
+- While its organization is suspended, the API answers 403 and the TV keeps its credentials.
+- Credentials are in the browser's local storage, behind the `CredentialStore` interface so TV platforms can use their own secure storage. If the browser clears its storage, the TV must be paired again.
 
 ### Offline playback (planned)
 

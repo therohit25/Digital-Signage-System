@@ -52,6 +52,44 @@ export function RoleField({ defaultValue = 'viewer' }: { defaultValue?: Organiza
   );
 }
 
+export function LocationField({
+  locations,
+  defaultValue,
+}: {
+  locations: { id: string; name: string }[];
+  defaultValue?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>Location</Label>
+      <NativeSelect id={id} name="locationId" defaultValue={defaultValue} className="w-full">
+        {locations.map((location) => (
+          <NativeSelectOption key={location.id} value={location.id}>
+            {location.name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
+
+export function PairingCodeField() {
+  return (
+    <TextField
+      label="Code on the TV"
+      name="code"
+      autoComplete="off"
+      autoCapitalize="characters"
+      spellCheck={false}
+      maxLength={10}
+      placeholder="ABC-DEF"
+      className="font-mono uppercase"
+      hint="Open the player on the TV to see its code."
+    />
+  );
+}
+
 /** Use inside a dialog only: the server may know a different list of time zones. */
 export function TimezoneField({ defaultValue }: { defaultValue?: string }) {
   const id = useId();

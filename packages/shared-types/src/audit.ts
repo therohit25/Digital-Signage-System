@@ -8,6 +8,10 @@ export type AuditAction =
   | 'location.created'
   | 'location.updated'
   | 'location.deleted'
+  | 'device.paired'
+  | 'device.updated'
+  | 'device.disconnected'
+  | 'device.removed'
   | 'user.created'
   | 'user.updated'
   | 'user.password_reset';

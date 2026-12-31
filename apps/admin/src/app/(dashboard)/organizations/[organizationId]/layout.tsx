@@ -46,6 +46,7 @@ export default async function OrganizationLayout({
         )}
       </div>
       <nav aria-label="Organization" className="flex gap-6 border-b">
+        <NavLink href={`${base}/devices`}>Devices</NavLink>
         <NavLink href={`${base}/locations`}>Locations</NavLink>
         {canManage(user) && <NavLink href={`${base}/users`}>Users</NavLink>}
         {canManage(user) && <NavLink href={`${base}/activity`}>Activity</NavLink>}
