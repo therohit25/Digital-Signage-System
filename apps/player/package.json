@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.1",
     "@signage/api-client": "workspace:*",
     "@signage/shared-types": "workspace:*",
     "react": "catalog:",

@@ -1,9 +1,13 @@
 export type * from './api-error.js';
 export type * from './audit.js';
 export type * from './auth.js';
+export type * from './device-groups.js';
 export type * from './devices.js';
 export type * from './health.js';
 export type * from './locations.js';
+export type * from './media.js';
 export type * from './organizations.js';
 export type * from './pagination.js';
+export type * from './playlists.js';
+export type * from './schedules.js';
 export type * from './users.js';

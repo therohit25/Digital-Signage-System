@@ -9,8 +9,35 @@ body,
 body {
   background: #000;
   color: #fff;
+  cursor: none;
   font-family: system-ui, Arial, sans-serif;
   overflow: hidden;
+}
+
+.stage,
+.layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.layer-filled {
+  background: #000;
+}
+
+/* Not display: none, which would stop the browser from decoding the image. */
+.layer-hidden {
+  opacity: 0;
+}
+
+.layer img,
+.layer video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .screen {

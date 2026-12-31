@@ -4,6 +4,8 @@ import { validateEnv } from './env.validation.js';
 const valid = {
   MONGODB_URI: 'mongodb+srv://user:secret@cluster.example.net/signage',
   CORS_ORIGINS: 'http://localhost:3000, https://admin.example.com',
+  SUPABASE_URL: 'https://abcd.supabase.co',
+  SUPABASE_SERVICE_ROLE_KEY: 'key',
 };
 
 describe('validateEnv', () => {
@@ -17,7 +19,7 @@ describe('validateEnv', () => {
   });
 
   it('lists every missing variable', () => {
-    expect(() => validateEnv({})).toThrow(/MONGODB_URI[\s\S]*CORS_ORIGINS/);
+    expect(() => validateEnv({})).toThrow(/MONGODB_URI[\s\S]*CORS_ORIGINS[\s\S]*SUPABASE_URL[\s\S]*SUPABASE_SERVICE_ROLE_KEY/);
   });
 
   it('rejects the unedited example URI', () => {

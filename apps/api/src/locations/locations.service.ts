@@ -1,38 +1,36 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { AuthenticatedUser, LocationResponse, Page } from '@signage/shared-types';
 import type { HydratedDocument, Model, Types } from 'mongoose';
 import { AuditService } from '../audit/audit.service.js';
 import { definedFields } from '../common/database/defined-fields.js';
+import { UsageChecks } from '../common/database/usage-checks.js';
 import { paginate } from '../common/database/paginate.js';
 import type { PageQueryDto } from '../common/dto/page-query.dto.js';
 import type { CreateLocationDto, UpdateLocationDto } from './dto/location.dto.js';
 import { Location } from './location.schema.js';
 
-/** Returns why a location is still needed, or null. */
-export type LocationUsageCheck = (
-  organizationId: Types.ObjectId,
-  locationId: Types.ObjectId,
-) => Promise<string | null>;
-
 /** Every query filters by organizationId, which keeps tenants apart. */
 @Injectable()
 export class LocationsService {
-  private readonly usageChecks: LocationUsageCheck[] = [];
+  readonly usage = new UsageChecks();
 
   constructor(
     @InjectModel(Location.name) private readonly model: Model<Location>,
     private readonly audit: AuditService,
   ) {}
 
-  /** Lets modules that build on locations block a deletion without a circular import. */
-  addUsageCheck(check: LocationUsageCheck): void {
-    this.usageChecks.push(check);
-  }
-
   async names(organizationId: Types.ObjectId, ids: Types.ObjectId[]): Promise<Map<string, string>> {
     const locations = await this.model.find({ _id: { $in: ids }, organizationId }).select('name');
     return new Map(locations.map((location) => [location._id.toString(), location.name]));
+  }
+
+  async timezones(
+    organizationId: Types.ObjectId,
+    ids: Types.ObjectId[],
+  ): Promise<Map<string, string>> {
+    const locations = await this.model.find({ _id: { $in: ids }, organizationId }).select('timezone');
+    return new Map(locations.map((location) => [location._id.toString(), location.timezone]));
   }
 
   list(organizationId: Types.ObjectId, query: PageQueryDto): Promise<Page<LocationResponse>> {
@@ -88,10 +86,7 @@ export class LocationsService {
     id: Types.ObjectId,
     actor: AuthenticatedUser,
   ): Promise<void> {
-    for (const check of this.usageChecks) {
-      const reason = await check(organizationId, id);
-      if (reason) throw new ConflictException(reason);
-    }
+    await this.usage.assertUnused(organizationId, id);
     const location = await this.model.findOneAndDelete({ _id: id, organizationId });
     if (!location) throw new NotFoundException('Location not found');
     await this.audit.record({

@@ -3,12 +3,18 @@ import type {
   AuditLogResponse,
   AuthenticatedUser,
   ChangePasswordRequest,
+  CreateDeviceGroupRequest,
   CreateLocationRequest,
+  CreateMediaRequest,
+  CreateMediaResponse,
   CreateOrganizationRequest,
+  CreatePlaylistRequest,
   CreateUserRequest,
   DeviceCredentialsResponse,
+  DeviceGroupResponse,
   DeviceHeartbeatRequest,
   DeviceHeartbeatResponse,
+  DeviceManifest,
   DevicePairingResponse,
   DevicePairingStatusRequest,
   DevicePairingStatusResponse,
@@ -17,16 +23,26 @@ import type {
   LocationResponse,
   LoginRequest,
   LoginResponse,
+  MediaResponse,
+  MediaUrlResponse,
   OrganizationResponse,
   Page,
   PageQuery,
   PairDeviceRequest,
+  PlaylistResponse,
+  PlaylistSummary,
   ReadinessResponse,
   RepairDeviceRequest,
   ResetPasswordRequest,
+  SaveScheduleRequest,
+  ScheduleResponse,
+  SetPlaylistItemsRequest,
+  UpdateDeviceGroupRequest,
   UpdateDeviceRequest,
   UpdateLocationRequest,
+  UpdateMediaRequest,
   UpdateOrganizationRequest,
+  UpdatePlaylistRequest,
   UpdateUserRequest,
   UserResponse,
 } from '@signage/shared-types';
@@ -76,6 +92,51 @@ export interface ApiClient {
     update(organizationId: string, userId: string, body: UpdateUserRequest): Promise<UserResponse>;
     resetPassword(organizationId: string, userId: string, body: ResetPasswordRequest): Promise<void>;
   };
+  media: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<MediaResponse>>;
+    create(organizationId: string, body: CreateMediaRequest): Promise<CreateMediaResponse>;
+    complete(organizationId: string, mediaId: string): Promise<MediaResponse>;
+    previewUrl(organizationId: string, mediaId: string): Promise<MediaUrlResponse>;
+    update(organizationId: string, mediaId: string, body: UpdateMediaRequest): Promise<MediaResponse>;
+    delete(organizationId: string, mediaId: string): Promise<void>;
+  };
+  playlists: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<PlaylistSummary>>;
+    get(organizationId: string, playlistId: string): Promise<PlaylistResponse>;
+    create(organizationId: string, body: CreatePlaylistRequest): Promise<PlaylistResponse>;
+    update(
+      organizationId: string,
+      playlistId: string,
+      body: UpdatePlaylistRequest,
+    ): Promise<PlaylistResponse>;
+    setItems(
+      organizationId: string,
+      playlistId: string,
+      body: SetPlaylistItemsRequest,
+    ): Promise<PlaylistResponse>;
+    delete(organizationId: string, playlistId: string): Promise<void>;
+  };
+  deviceGroups: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<DeviceGroupResponse>>;
+    create(organizationId: string, body: CreateDeviceGroupRequest): Promise<DeviceGroupResponse>;
+    update(
+      organizationId: string,
+      groupId: string,
+      body: UpdateDeviceGroupRequest,
+    ): Promise<DeviceGroupResponse>;
+    delete(organizationId: string, groupId: string): Promise<void>;
+  };
+  schedules: {
+    list(organizationId: string, query?: PageQuery): Promise<Page<ScheduleResponse>>;
+    create(organizationId: string, body: SaveScheduleRequest): Promise<ScheduleResponse>;
+    /** Replaces every field. */
+    update(
+      organizationId: string,
+      scheduleId: string,
+      body: SaveScheduleRequest,
+    ): Promise<ScheduleResponse>;
+    delete(organizationId: string, scheduleId: string): Promise<void>;
+  };
   devices: {
     list(organizationId: string, query?: PageQuery): Promise<Page<DeviceResponse>>;
     pair(organizationId: string, body: PairDeviceRequest): Promise<DeviceResponse>;
@@ -93,6 +154,8 @@ export interface ApiClient {
   device: {
     heartbeat(body: DeviceHeartbeatRequest): Promise<DeviceHeartbeatResponse>;
     rotateCredentials(): Promise<DeviceCredentialsResponse>;
+    manifest(): Promise<DeviceManifest>;
+    mediaUrl(mediaId: string): Promise<MediaUrlResponse>;
   };
   auditLogs: {
     list(organizationId: string, query?: PageQuery): Promise<Page<AuditLogResponse>>;
@@ -119,7 +182,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   async function send<T>(
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     { body: requestBody, acceptedStatuses = [] }: { body?: object; acceptedStatuses?: number[] } = {},
   ): Promise<T> {
@@ -200,6 +263,38 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       resetPassword: (id, userId, body) =>
         send('POST', organizationPath(id, 'users', userId, 'reset-password'), { body }),
     },
+    media: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'media')}${queryString(query)}`),
+      create: (id, body) => send('POST', organizationPath(id, 'media'), { body }),
+      complete: (id, mediaId) => send('POST', organizationPath(id, 'media', mediaId, 'complete')),
+      previewUrl: (id, mediaId) => send('GET', organizationPath(id, 'media', mediaId, 'preview-url')),
+      update: (id, mediaId, body) => send('PATCH', organizationPath(id, 'media', mediaId), { body }),
+      delete: (id, mediaId) => send('DELETE', organizationPath(id, 'media', mediaId)),
+    },
+    playlists: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'playlists')}${queryString(query)}`),
+      get: (id, playlistId) => send('GET', organizationPath(id, 'playlists', playlistId)),
+      create: (id, body) => send('POST', organizationPath(id, 'playlists'), { body }),
+      update: (id, playlistId, body) =>
+        send('PATCH', organizationPath(id, 'playlists', playlistId), { body }),
+      setItems: (id, playlistId, body) =>
+        send('PUT', organizationPath(id, 'playlists', playlistId, 'items'), { body }),
+      delete: (id, playlistId) => send('DELETE', organizationPath(id, 'playlists', playlistId)),
+    },
+    deviceGroups: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'device-groups')}${queryString(query)}`),
+      create: (id, body) => send('POST', organizationPath(id, 'device-groups'), { body }),
+      update: (id, groupId, body) =>
+        send('PATCH', organizationPath(id, 'device-groups', groupId), { body }),
+      delete: (id, groupId) => send('DELETE', organizationPath(id, 'device-groups', groupId)),
+    },
+    schedules: {
+      list: (id, query) => send('GET', `${organizationPath(id, 'schedules')}${queryString(query)}`),
+      create: (id, body) => send('POST', organizationPath(id, 'schedules'), { body }),
+      update: (id, scheduleId, body) =>
+        send('PUT', organizationPath(id, 'schedules', scheduleId), { body }),
+      delete: (id, scheduleId) => send('DELETE', organizationPath(id, 'schedules', scheduleId)),
+    },
     devices: {
       list: (id, query) => send('GET', `${organizationPath(id, 'devices')}${queryString(query)}`),
       pair: (id, body) => send('POST', organizationPath(id, 'devices'), { body }),
@@ -218,6 +313,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     device: {
       heartbeat: (body) => send('POST', '/device/heartbeat', { body }),
       rotateCredentials: () => send('POST', '/device/credentials/rotate'),
+      manifest: () => send('GET', '/device/manifest'),
+      mediaUrl: (mediaId) => send('GET', `/device/media/${encodeURIComponent(mediaId)}/url`),
     },
     auditLogs: {
       list: (id, query) => send('GET', `${organizationPath(id, 'audit-logs')}${queryString(query)}`),

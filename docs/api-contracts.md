@@ -33,7 +33,7 @@ Send `Authorization: Bearer <token>` with every request except health, login and
 
 New passwords have 12 to 128 characters.
 
-## Organizations, locations, devices and users
+## Organizations and their content
 
 All paths below start with `/organizations`. `:org` is an organization ID.
 
@@ -51,9 +51,29 @@ All paths below start with `/organizations`. `:org` is an organization ID.
 | `GET /:org/devices` | Any | |
 | `POST /:org/devices` | Admins | `code`, `name`, `locationId` |
 | `POST /:org/devices/:id/pair` | Admins | `code` |
-| `PATCH /:org/devices/:id` | Admins | `name?`, `locationId?` |
+| `PATCH /:org/devices/:id` | Admins | `name?`, `locationId?`, `groupId?`, `playlistId?` (null removes either) |
 | `POST /:org/devices/:id/disconnect` | Admins | |
 | `DELETE /:org/devices/:id` | Admins | |
+| `GET /:org/device-groups` | Any | |
+| `POST /:org/device-groups` | Admins | `name`, `playlistId?`, `deviceIds?` |
+| `PATCH /:org/device-groups/:id` | Admins | `name?`, `playlistId?`, `deviceIds?` (the complete list of members) |
+| `DELETE /:org/device-groups/:id` | Admins | |
+| `GET /:org/schedules` | Any | |
+| `POST /:org/schedules` | Admins | See below |
+| `PUT /:org/schedules/:id` | Admins | Replaces every field |
+| `DELETE /:org/schedules/:id` | Admins | |
+| `GET /:org/playlists` | Any | |
+| `GET /:org/playlists/:id` | Any | |
+| `POST /:org/playlists` | Admins | `name` |
+| `PATCH /:org/playlists/:id` | Admins | `name` |
+| `PUT /:org/playlists/:id/items` | Admins | `version`, `items` (up to 200 of `mediaId`, `durationSeconds?`) |
+| `DELETE /:org/playlists/:id` | Admins | |
+| `GET /:org/media` | Any | |
+| `POST /:org/media` | Admins | `name`, `contentType`, `sizeBytes`. Returns `media` and `uploadUrl`. |
+| `POST /:org/media/:id/complete` | Admins | Returns 202 |
+| `GET /:org/media/:id/preview-url` | Any | Returns `url` and `expiresAt` |
+| `PATCH /:org/media/:id` | Admins | `name` |
+| `DELETE /:org/media/:id` | Admins | |
 | `GET /:org/users` | Admins | |
 | `POST /:org/users` | Admins | `email`, `name`, `role` (`org_admin`, `viewer`), `temporaryPassword` |
 | `PATCH /:org/users/:id` | Admins | `name?`, `role?`, `active?` |
@@ -63,6 +83,23 @@ All paths below start with `/organizations`. `:org` is an organization ID.
 "Admins" means organization admins and super admins. Admins cannot change their own role, deactivate themselves or reset their own password here.
 
 A device's `status` is `connecting` (paired, not yet used), `online`, `offline` or `disconnected` (must be paired again).
+
+A schedule looks like this. `target.type` is `device` or `group`, `endDate` may be null, and `priority` is 1 to 10. An `endTime` that is not later than `startTime` is on the next day.
+
+```json
+{
+  "name": "Lunch",
+  "playlistId": "…",
+  "target": { "type": "group", "id": "…" },
+  "startDate": "2026-12-01",
+  "endDate": "2026-12-31",
+  "startTime": "12:00",
+  "endTime": "14:00",
+  "priority": 5
+}
+```
+
+To upload a file, send it to `uploadUrl` with `PUT` and the same `Content-Type`, then call `complete`. The media's `status` goes from `uploading` to `processing`, then to `ready` or `failed` with a `failureReason`.
 
 ### Lists
 
@@ -81,7 +118,9 @@ A paired TV sends its own token as `Authorization: Bearer <token>`:
 
 | Request | Body | Success |
 | --- | --- | --- |
-| `POST /device/heartbeat` | `playerVersion`, `screenSize` (`1920x1080`) | 200 `device`, `rotateCredentials` |
+| `POST /device/heartbeat` | `playerVersion`, `screenSize` (`1920x1080`), `playlistRevision?`, `activePlaylistId?`, `playbackProblem?` | 200 `device`, `rotateCredentials`, `playlistRevision`, `serverTime` |
+| `GET /device/manifest` | | 200 `revision`, `timezone`, `defaultPlaylistId`, `schedules` (most important first), `playlists` |
+| `GET /device/media/:id/url` | | 200 `url`, `expiresAt`. Only for files in the manifest. |
 | `POST /device/credentials/rotate` | | 200 `token` |
 
 For a TV, 401 means its credentials are gone and it must pair again. 403 means the organization is suspended, so it should keep its credentials and retry.
@@ -94,8 +133,9 @@ For a TV, 401 means its credentials are gone and it must pair again. 403 means t
 | 401 | Not signed in, or the session ended |
 | 403 | Role not allowed, account deactivated, or temporary password not yet replaced |
 | 404 | No such record, or it belongs to another organization |
-| 409 | Name or email already in use, or a location that still has devices |
+| 409 | Name or email already in use, a playlist changed by someone else, a record that is still in use, or a preview of a file that is not ready |
 | 429 | Too many requests |
+| 502 | Media storage is not responding |
 
 Every other error response has this body:
 

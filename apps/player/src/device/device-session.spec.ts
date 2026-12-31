@@ -5,7 +5,7 @@ import type { CredentialStore, StoredCredentials } from './credential-store';
 import { DeviceSession } from './device-session';
 
 const device: DeviceIdentity = { id: '1', name: 'Entrance TV', locationName: 'Lobby' };
-const heartbeatAnswer = { device, rotateCredentials: false };
+const heartbeatAnswer = { device, rotateCredentials: false, playlistRevision: 'p:1', serverTime: '' };
 const offline = new ApiError('The API could not be reached', 0);
 const answer = (status: number, code: string) => new ApiError(code, status, { code });
 
@@ -26,7 +26,9 @@ function setup(stored: StoredCredentials | null = null) {
       saved = null;
     }),
   };
+  const events = { onPaired: vi.fn(), onHeartbeat: vi.fn(), onUnpaired: vi.fn() };
   const session = new DeviceSession({
+    ...events,
     createApi: (token) =>
       ({
         devicePairings: { create: api.create, status: api.status },
@@ -37,7 +39,7 @@ function setup(stored: StoredCredentials | null = null) {
   });
   running.push(session);
   void session.run();
-  return { api, store, session, saved: () => saved };
+  return { api, store, session, events, saved: () => saved };
 }
 
 const running: DeviceSession[] = [];
@@ -99,9 +101,11 @@ describe('DeviceSession', () => {
     ['a 401 page from the Wi-Fi network', new ApiError('Login required', 401)],
     ['a server error', answer(500, 'INTERNAL_SERVER_ERROR')],
   ])('keeps its credentials after %s', async (_name, error) => {
-    const { api, session, store } = setup({ token: 't1', device });
+    const { api, session, store, events } = setup({ token: 't1', device });
     api.heartbeat.mockRejectedValueOnce(error);
     await advance(0);
+    expect(events.onPaired).toHaveBeenCalledTimes(1);
+    expect(events.onUnpaired).not.toHaveBeenCalled();
     expect(session.getState()).toEqual({ phase: 'paired', device, connection: 'offline' });
     expect(store.clear).not.toHaveBeenCalled();
     await advance(15_000);
@@ -117,17 +121,19 @@ describe('DeviceSession', () => {
   });
 
   it('returns to pairing when its credentials are revoked', async () => {
-    const { api, session, saved } = setup({ token: 't1', device });
+    const { api, session, saved, events } = setup({ token: 't1', device });
     await advance(0);
+    expect(events.onHeartbeat).toHaveBeenCalledWith(expect.anything(), heartbeatAnswer);
     api.heartbeat.mockRejectedValueOnce(answer(401, 'UNAUTHORIZED'));
     await advance(60_000);
     expect(session.getState()).toEqual({ phase: 'pairing', code: 'ABC234' });
     expect(saved()).toBeNull();
+    expect(events.onUnpaired).toHaveBeenCalledTimes(1);
   });
 
   it('stores a rotated token before using it', async () => {
     const { api, saved } = setup({ token: 't1', device });
-    api.heartbeat.mockResolvedValueOnce({ device, rotateCredentials: true });
+    api.heartbeat.mockResolvedValueOnce({ ...heartbeatAnswer, rotateCredentials: true });
     await advance(0);
     expect(saved()?.token).toBe('rotated');
     expect(api.heartbeat).toHaveBeenCalledTimes(1);
@@ -137,7 +143,7 @@ describe('DeviceSession', () => {
 
   it('keeps the old token when rotation fails', async () => {
     const { api, saved } = setup({ token: 't1', device });
-    api.heartbeat.mockResolvedValueOnce({ device, rotateCredentials: true });
+    api.heartbeat.mockResolvedValueOnce({ ...heartbeatAnswer, rotateCredentials: true });
     api.rotate.mockRejectedValueOnce(offline);
     await advance(0);
     expect(saved()?.token).toBe('t1');

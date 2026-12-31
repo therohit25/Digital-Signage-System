@@ -2,7 +2,7 @@
 
 Manage images and videos centrally and play them on TV screens, including while a screen is offline.
 
-**Status:** Phase 3 (device pairing). You can manage organizations, locations and users, pair TVs and see which are online. TVs do not play anything yet: media, playlists and schedules are still to come.
+**Status:** Phase 6 (device groups and schedules). You can upload media, build playlists, and assign or schedule them for single TVs or groups. TVs also play and follow schedules without a network. Remote commands and monitoring history are still to come.
 
 | Path | What it is |
 | --- | --- |
@@ -15,7 +15,7 @@ Manage images and videos centrally and play them on TV screens, including while 
 
 ## Set up
 
-You need Node.js 24 or later, pnpm 12 (`npm install -g pnpm@12.31.0`) and a MongoDB Atlas database.
+You need Node.js 24 or later, pnpm 12 (`npm install -g pnpm@12.31.0`), a MongoDB Atlas database and a Supabase project.
 
 ```bash
 pnpm install
@@ -25,6 +25,12 @@ cp apps/player/.env.example apps/player/.env
 ```
 
 Set `MONGODB_URI` in `apps/api/.env`. In Atlas, also add your IP address under **Network Access**. The other defaults work locally.
+
+In Supabase, create a **private** bucket named `media` under **Storage**. Then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `apps/api/.env` and test them. This uploads, reads and deletes one tiny file:
+
+```bash
+pnpm storage:check
+```
 
 Create the first super admin. This prints a temporary password, which you replace when you first sign in:
 
@@ -51,8 +57,8 @@ To run one app, use `pnpm dev:api`, `pnpm dev:admin` or `pnpm dev:player`. After
 | Role | Can do |
 | --- | --- |
 | Super admin | Everything, in every organization. Created only with the command above. |
-| Admin | Manage devices, locations and users, and see activity, in their own organization |
-| Viewer | See devices and locations in their own organization |
+| Admin | Manage devices, groups, schedules, playlists, media, locations and users, and see activity, in their own organization |
+| Viewer | See devices, groups, schedules, playlists, media and locations in their own organization |
 
 There is no public sign-up and no password reset by email. An admin sets a temporary password instead. If a super admin is locked out, create another one with the command above.
 
@@ -62,6 +68,40 @@ There is no public sign-up and no password reset by email. An admin sets a tempo
 2. In the dashboard, open the organization's **Devices** tab, choose **Add device** and enter the code.
 
 The TV connects within a few seconds. The TV's browser must be able to reach the API address in `VITE_API_BASE_URL`, so `localhost` works only on the same computer. The player's own address must be listed in `CORS_ORIGINS`.
+
+## Play something
+
+1. Upload files in the **Media** tab.
+2. In **Playlists**, add a playlist, choose its media and save.
+3. In **Devices**, edit the device and choose the playlist.
+
+The TV checks for changes every minute. It downloads all new files before it switches. Press Enter or click on the TV for full screen. Videos play without sound.
+
+### Groups
+
+A device can be in one group. It plays the group's playlist unless it has one of its own. Choose the members in the **Groups** tab, or edit a single device.
+
+### Schedules
+
+A schedule shows a playlist on a device or group at certain times, and replaces the usual playlist while it applies.
+
+- It applies every day from the first to the last day, between two times. An end time before the start time means the next day.
+- Times are those of each TV's location, so "9:00" is 9:00 in every store.
+- When schedules overlap, the highest priority wins. If equal, a schedule for one device wins over one for a group, then the newest.
+- A schedule with an empty playlist is ignored.
+
+### Offline use
+
+A TV plays its stored playlists and follows its schedules without a network. To also *start* without a network, the player must be opened once over HTTPS (or on `localhost`), because browsers store pages only then. This applies to production builds, not to `pnpm dev`.
+
+## Media files
+
+| Type | Formats | Limit |
+| --- | --- | --- |
+| Images | JPEG, PNG, WebP | 20 MB, 8192 pixels on each side |
+| Videos | MP4 with H.264 | `MAX_VIDEO_SIZE_MB` |
+
+Other video formats are rejected, because many TVs cannot play them. To raise the video limit, first raise the upload limit of your Supabase project.
 
 ## Check
 
@@ -82,6 +122,10 @@ pnpm build      # needs the admin and player env files
 | API | `NODE_ENV` | In production | `development` (default), `test` or `production` |
 | API | `PORT` | No | Default `4000` |
 | API | `LOG_LEVEL` | No | Default `info` |
+| API | `SUPABASE_URL` | Yes | Project URL |
+| API | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Secret. Gives full access to the project. |
+| API | `SUPABASE_BUCKET` | No | Default `media`. Must be private. |
+| API | `MAX_VIDEO_SIZE_MB` | No | Default `50` |
 | Admin | `NEXT_PUBLIC_API_BASE_URL` | Yes | Public. Includes `/api/v1`. |
 | Player | `VITE_API_BASE_URL` | Yes | Public. Includes `/api/v1`. |
 

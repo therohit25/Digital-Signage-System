@@ -7,6 +7,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import type {
   AuthenticatedUser,
+  DeviceHeartbeatResponse,
   DeviceIdentity,
   DeviceResponse,
   DeviceStatus,
@@ -17,8 +18,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { createToken, hashToken } from '../common/auth/tokens.js';
 import { definedFields } from '../common/database/defined-fields.js';
 import { paginate } from '../common/database/paginate.js';
+import { UsageChecks } from '../common/database/usage-checks.js';
 import type { PageQueryDto } from '../common/dto/page-query.dto.js';
 import { LocationsService } from '../locations/locations.service.js';
+import { type PlaylistReference, PlaylistsService } from '../playlists/playlists.service.js';
+import { type DeviceGroupReference, DeviceGroupsService } from './device-groups.service.js';
 import { Device } from './device.schema.js';
 import type { HeartbeatDto, UpdateDeviceDto } from './dto/device.dto.js';
 
@@ -26,31 +30,56 @@ import type { HeartbeatDto, UpdateDeviceDto } from './dto/device.dto.js';
 const ONLINE_WINDOW_MS = 150_000;
 const TOKEN_ROTATION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** The current manifest revision of each device, by device ID. */
+export type RevisionSource = (
+  organizationId: Types.ObjectId,
+  devices: HydratedDocument<Device>[],
+) => Promise<Map<string, string | null>>;
+
 @Injectable()
 export class DevicesService implements OnModuleInit {
+  readonly usage = new UsageChecks();
+
+  /** Set by SynchronizationModule, which builds on this one. */
+  revisions: RevisionSource = async () => new Map();
+
   constructor(
     @InjectModel(Device.name) private readonly model: Model<Device>,
     private readonly locations: LocationsService,
+    private readonly playlists: PlaylistsService,
+    private readonly groups: DeviceGroupsService,
     private readonly audit: AuditService,
   ) {}
 
   onModuleInit(): void {
-    this.locations.addUsageCheck(async (organizationId, locationId) =>
+    this.locations.usage.add(async (organizationId, locationId) =>
       (await this.model.exists({ organizationId, locationId }))
         ? 'Move or remove the devices at this location first'
         : null,
     );
+    this.playlists.usage.add(async (organizationId, playlistId) => {
+      const device = await this.model.findOne({ organizationId, playlistId }).select('name');
+      return device && `This playlist is assigned to ${device.name}. Assign another one there first`;
+    });
   }
 
   // For administrators: every query filters by organizationId.
 
   async list(organizationId: Types.ObjectId, query: PageQueryDto): Promise<Page<DeviceResponse>> {
     const page = await paginate(this.model, { organizationId }, query, { name: 1 }, (device) => device);
-    const names = await this.locations.names(
-      organizationId,
-      page.items.map((device) => device.locationId),
-    );
-    return { ...page, items: page.items.map((device) => toResponse(device, names)) };
+    return { ...page, items: await this.toResponses(organizationId, page.items) };
+  }
+
+  async names(organizationId: Types.ObjectId, ids: Types.ObjectId[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const devices = await this.model.find({ _id: { $in: ids }, organizationId }).select('name');
+    return new Map(devices.map((device) => [device._id.toString(), device.name]));
+  }
+
+  async assertExists(organizationId: Types.ObjectId, id: string): Promise<void> {
+    if (!(await this.model.exists({ _id: id, organizationId }))) {
+      throw new BadRequestException('Device not found');
+    }
   }
 
   async create(
@@ -87,6 +116,8 @@ export class DevicesService implements OnModuleInit {
     actor: AuthenticatedUser,
   ): Promise<DeviceResponse> {
     if (dto.locationId !== undefined) await this.checkLocation(organizationId, dto.locationId);
+    if (dto.playlistId) await this.playlists.assertExists(organizationId, dto.playlistId);
+    if (dto.groupId) await this.groups.assertExists(organizationId, dto.groupId);
     const changes = definedFields(dto);
     const device = this.found(
       await this.model.findOneAndUpdate(
@@ -99,6 +130,10 @@ export class DevicesService implements OnModuleInit {
     await this.record('device.updated', device, actor, {
       ...(dto.name !== undefined && { name: response.name }),
       ...(dto.locationId !== undefined && { location: response.locationName }),
+      ...(dto.groupId !== undefined && { group: response.groupName ?? 'none' }),
+      ...(dto.playlistId !== undefined && {
+        playlist: response.playlistId ? response.playlistName : 'none of its own',
+      }),
     });
     return response;
   }
@@ -122,6 +157,7 @@ export class DevicesService implements OnModuleInit {
     id: Types.ObjectId,
     actor: AuthenticatedUser,
   ): Promise<void> {
+    await this.usage.assertUnused(organizationId, id);
     const device = this.found(await this.model.findOneAndDelete({ _id: id, organizationId }));
     await this.record('device.removed', device, actor);
   }
@@ -142,7 +178,32 @@ export class DevicesService implements OnModuleInit {
   }
 
   async toResponse(device: HydratedDocument<Device>): Promise<DeviceResponse> {
-    return toResponse(device, await this.locations.names(device.organizationId, [device.locationId]));
+    const [response] = await this.toResponses(device.organizationId, [device]);
+    return response!;
+  }
+
+  private async toResponses(
+    organizationId: Types.ObjectId,
+    devices: HydratedDocument<Device>[],
+  ): Promise<DeviceResponse[]> {
+    const groups = await this.groups.references(
+      organizationId,
+      devices.flatMap((device) => device.groupId ?? []),
+    );
+    const [locationNames, playlists, revisions] = await Promise.all([
+      this.locations.names(
+        organizationId,
+        devices.map((device) => device.locationId),
+      ),
+      this.playlists.references(
+        organizationId,
+        devices.flatMap((device) =>
+          [defaultPlaylistId(device, groups), device.activePlaylistId].flatMap((id) => id ?? []),
+        ),
+      ),
+      this.revisions(organizationId, devices),
+    ]);
+    return devices.map((device) => toResponse(device, { locationNames, groups, playlists, revisions }));
   }
 
   // For the device itself.
@@ -186,25 +247,33 @@ export class DevicesService implements OnModuleInit {
     return token;
   }
 
-  async recordHeartbeat(
+  async heartbeat(
     device: HydratedDocument<Device>,
     report: HeartbeatDto,
     userAgent: string | undefined,
-  ): Promise<void> {
+  ): Promise<DeviceHeartbeatResponse> {
     await this.model.updateOne(
       { _id: device._id },
       { $set: { ...report, userAgent: userAgent?.slice(0, 300) ?? null, lastSeenAt: new Date() } },
       { timestamps: false },
     );
+    const [identity, revisions] = await Promise.all([
+      this.identity(device),
+      this.revisions(device.organizationId, [device]),
+    ]);
+    return {
+      device: identity,
+      rotateCredentials:
+        Date.now() - (device.tokenIssuedAt?.getTime() ?? 0) > TOKEN_ROTATION_AGE_MS,
+      playlistRevision: revisions.get(device._id.toString()) ?? null,
+      serverTime: new Date().toISOString(),
+    };
   }
 
-  shouldRotateToken(device: HydratedDocument<Device>): boolean {
-    return Date.now() - (device.tokenIssuedAt?.getTime() ?? 0) > TOKEN_ROTATION_AGE_MS;
-  }
-
-  async identity(device: HydratedDocument<Device>): Promise<DeviceIdentity> {
-    const { id, name, locationName } = await this.toResponse(device);
-    return { id, name, locationName };
+  private async identity(device: HydratedDocument<Device>): Promise<DeviceIdentity> {
+    const locationId = device.locationId.toString();
+    const names = await this.locations.names(device.organizationId, [device.locationId]);
+    return { id: device._id.toString(), name: device.name, locationName: names.get(locationId) ?? '' };
   }
 
   private async checkLocation(organizationId: Types.ObjectId, locationId: string): Promise<void> {
@@ -220,14 +289,38 @@ export class DevicesService implements OnModuleInit {
   }
 }
 
-function toResponse(device: HydratedDocument<Device>, locationNames: Map<string, string>): DeviceResponse {
+/** What a device plays while no schedule applies. */
+export const defaultPlaylistId = (
+  { playlistId, groupId }: Device,
+  groups: Map<string, DeviceGroupReference>,
+): Types.ObjectId | null => playlistId ?? groups.get(String(groupId))?.playlistId ?? null;
+
+function toResponse(
+  device: HydratedDocument<Device>,
+  related: {
+    locationNames: Map<string, string>;
+    groups: Map<string, DeviceGroupReference>;
+    playlists: Map<string, PlaylistReference>;
+    revisions: Map<string, string | null>;
+  },
+): DeviceResponse {
   const locationId = device.locationId.toString();
+  const group = related.groups.get(String(device.groupId));
+  const playlist = related.playlists.get(String(defaultPlaylistId(device, related.groups)));
+  const revision = related.revisions.get(device._id.toString()) ?? null;
   return {
     id: device._id.toString(),
     name: device.name,
     locationId,
-    locationName: locationNames.get(locationId) ?? '',
+    locationName: related.locationNames.get(locationId) ?? '',
+    groupId: group?.id ?? null,
+    groupName: group?.name ?? null,
     status: statusOf(device),
+    playlistId: device.playlistId?.toString() ?? null,
+    playlistName: playlist?.name ?? null,
+    activePlaylistName: related.playlists.get(String(device.activePlaylistId))?.name ?? null,
+    playlistUpToDate: revision === null ? null : device.playlistRevision === revision,
+    playbackProblem: device.playbackProblem,
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
     playerVersion: device.playerVersion,
     userAgent: device.userAgent,

@@ -9,7 +9,11 @@ import { DatabaseModule } from './database/database.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LocationsModule } from './locations/locations.module.js';
+import { MediaModule } from './media/media.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
+import { PlaylistsModule } from './playlists/playlists.module.js';
+import { SchedulesModule } from './schedules/schedules.module.js';
+import { SynchronizationModule } from './synchronization/synchronization.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -37,6 +41,10 @@ import { UsersModule } from './users/users.module.js';
     OrganizationsModule,
     LocationsModule,
     DevicesModule,
+    MediaModule,
+    PlaylistsModule,
+    SchedulesModule,
+    SynchronizationModule,
     UsersModule,
     AuditModule,
   ],

@@ -1,10 +1,19 @@
 'use server';
 
 import { ApiError, type ApiClient } from '@signage/api-client';
-import type { OrganizationRole, OrganizationStatus } from '@signage/shared-types';
+import type {
+  CreateMediaRequest,
+  CreateMediaResponse,
+  MediaUrlResponse,
+  OrganizationRole,
+  OrganizationStatus,
+  PlaylistResponse,
+  ScheduleTargetType,
+  SetPlaylistItemsRequest,
+} from '@signage/shared-types';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ActionResult } from './action-result';
+import type { ActionResult, DataResult, Failure } from './action-result';
 import { getApi } from './api';
 import { clearSession, getSessionApi, homePath, saveSession } from './session';
 
@@ -113,8 +122,58 @@ export async function updateDevice(
     api.devices.update(organizationId, deviceId, {
       name: text(form, 'name'),
       locationId: text(form, 'locationId'),
+      groupId: text(form, 'groupId') || null,
+      playlistId: text(form, 'playlistId') || null,
     }),
   );
+}
+
+export async function saveDeviceGroup(
+  organizationId: string,
+  groupId: string | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const body = {
+    name: text(form, 'name'),
+    playlistId: text(form, 'playlistId') || null,
+    deviceIds: form.getAll('deviceIds').map(String),
+  };
+  return run((api) =>
+    groupId === null
+      ? api.deviceGroups.create(organizationId, body)
+      : api.deviceGroups.update(organizationId, groupId, body),
+  );
+}
+
+export async function deleteDeviceGroup(organizationId: string, groupId: string): Promise<ActionResult> {
+  return run((api) => api.deviceGroups.delete(organizationId, groupId));
+}
+
+export async function saveSchedule(
+  organizationId: string,
+  scheduleId: string | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const [type = '', id = ''] = text(form, 'target').split(':');
+  const body = {
+    name: text(form, 'name'),
+    playlistId: text(form, 'playlistId'),
+    target: { type: type as ScheduleTargetType, id },
+    startDate: text(form, 'startDate'),
+    endDate: text(form, 'endDate') || null,
+    startTime: text(form, 'startTime'),
+    endTime: text(form, 'endTime'),
+    priority: Number(text(form, 'priority')),
+  };
+  return run((api) =>
+    scheduleId === null
+      ? api.schedules.create(organizationId, body)
+      : api.schedules.update(organizationId, scheduleId, body),
+  );
+}
+
+export async function deleteSchedule(organizationId: string, scheduleId: string): Promise<ActionResult> {
+  return run((api) => api.schedules.delete(organizationId, scheduleId));
 }
 
 export async function disconnectDevice(organizationId: string, deviceId: string): Promise<ActionResult> {
@@ -123,6 +182,67 @@ export async function disconnectDevice(organizationId: string, deviceId: string)
 
 export async function removeDevice(organizationId: string, deviceId: string): Promise<ActionResult> {
   return run((api) => api.devices.remove(organizationId, deviceId));
+}
+
+export async function createPlaylist(organizationId: string, form: FormData): Promise<ActionResult> {
+  const result = await load((api) =>
+    api.playlists.create(organizationId, { name: text(form, 'name') }),
+  );
+  if (!result.ok) return result;
+  redirect(`/organizations/${organizationId}/playlists/${result.data.id}`);
+}
+
+export async function renamePlaylist(
+  organizationId: string,
+  playlistId: string,
+  form: FormData,
+): Promise<ActionResult> {
+  return run((api) => api.playlists.update(organizationId, playlistId, { name: text(form, 'name') }));
+}
+
+export async function savePlaylistItems(
+  organizationId: string,
+  playlistId: string,
+  body: SetPlaylistItemsRequest,
+): Promise<DataResult<PlaylistResponse>> {
+  const result = await load((api) => api.playlists.setItems(organizationId, playlistId, body));
+  if (result.ok) revalidatePath('/organizations', 'layout');
+  return result;
+}
+
+export async function deletePlaylist(organizationId: string, playlistId: string): Promise<ActionResult> {
+  return run((api) => api.playlists.delete(organizationId, playlistId));
+}
+
+/** Returns the address the browser uploads the file to. */
+export async function startUpload(
+  organizationId: string,
+  file: CreateMediaRequest,
+): Promise<DataResult<CreateMediaResponse>> {
+  return load((api) => api.media.create(organizationId, file));
+}
+
+export async function completeUpload(organizationId: string, mediaId: string): Promise<ActionResult> {
+  return run((api) => api.media.complete(organizationId, mediaId));
+}
+
+export async function getPreviewUrl(
+  organizationId: string,
+  mediaId: string,
+): Promise<DataResult<MediaUrlResponse>> {
+  return load((api) => api.media.previewUrl(organizationId, mediaId));
+}
+
+export async function renameMedia(
+  organizationId: string,
+  mediaId: string,
+  form: FormData,
+): Promise<ActionResult> {
+  return run((api) => api.media.update(organizationId, mediaId, { name: text(form, 'name') }));
+}
+
+export async function deleteMedia(organizationId: string, mediaId: string): Promise<ActionResult> {
+  return run((api) => api.media.delete(organizationId, mediaId));
 }
 
 export async function createUser(organizationId: string, form: FormData): Promise<ActionResult> {
@@ -170,18 +290,24 @@ export async function resetPassword(
   );
 }
 
+/** Makes a change, then refreshes the pages that show it. */
 async function run(request: (api: ApiClient) => Promise<unknown>): Promise<ActionResult> {
-  try {
-    await request(await getSessionApi());
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) redirect('/login');
-    return failure(error);
-  }
+  const result = await load(request);
+  if (!result.ok) return result;
   revalidatePath('/organizations', 'layout');
   return { ok: true };
 }
 
-function failure(error: unknown): ActionResult {
+async function load<T>(request: (api: ApiClient) => Promise<T>): Promise<DataResult<T>> {
+  try {
+    return { ok: true, data: await request(await getSessionApi()) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect('/login');
+    return failure(error);
+  }
+}
+
+function failure(error: unknown): Failure {
   if (!(error instanceof ApiError)) throw error;
   return { ok: false, message: error.message, details: error.body?.details };
 }

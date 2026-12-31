@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError } from '@signage/api-client';
-import type { DeviceHeartbeatRequest, DeviceIdentity } from '@signage/shared-types';
+import type { DeviceHeartbeatRequest, DeviceHeartbeatResponse, DeviceIdentity } from '@signage/shared-types';
 import type { CredentialStore, StoredCredentials } from './credential-store';
 
 export type SessionState =
@@ -12,6 +12,11 @@ export interface DeviceSessionOptions {
   createApi: (token?: string) => ApiClient;
   store: CredentialStore;
   report: () => DeviceHeartbeatRequest;
+  /** Called on start when already paired, and after pairing. Works without a network. */
+  onPaired: () => void;
+  onHeartbeat: (api: ApiClient, response: DeviceHeartbeatResponse) => void;
+  /** Called when the credentials were revoked. */
+  onUnpaired: () => void;
 }
 
 const PAIRING_POLL_MS = 5_000;
@@ -37,7 +42,7 @@ export class DeviceSession {
   /** Skips the current wait, for example when the network returns. */
   readonly syncNow = (): void => this.wake();
 
-  /** Runs until `stop`. Requests never overlap, which token rotation relies on. */
+  /** Runs until `stop`. Heartbeats never overlap. */
   async run(): Promise<void> {
     let credentials = await this.options.store.load();
     while (!this.stopped) {
@@ -92,12 +97,14 @@ export class DeviceSession {
   private async stayConnected(initial: StoredCredentials): Promise<StoredCredentials | null> {
     let credentials = initial;
     this.setState({ phase: 'paired', device: credentials.device, connection: 'connecting' });
+    this.options.onPaired();
 
     while (!this.stopped) {
       let delay = HEARTBEAT_MS;
       try {
         const api = this.options.createApi(credentials.token);
-        const { device, rotateCredentials } = await api.device.heartbeat(this.options.report());
+        const response = await api.device.heartbeat(this.options.report());
+        const { device, rotateCredentials } = response;
         this.setState({ phase: 'paired', device, connection: 'online' });
         const token = rotateCredentials
           ? (await api.device.rotateCredentials()).token
@@ -106,9 +113,11 @@ export class DeviceSession {
           credentials = { token, device };
           await this.save(credentials);
         }
+        this.options.onHeartbeat(this.options.createApi(token), response);
       } catch (error) {
         if (isApiAnswer(error, 401, 'UNAUTHORIZED')) {
           await this.options.store.clear().catch(() => {});
+          this.options.onUnpaired();
           return null;
         }
         const suspended = isApiAnswer(error, 403, 'FORBIDDEN');

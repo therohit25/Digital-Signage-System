@@ -1,15 +1,15 @@
-import type { ApiClient } from '@signage/api-client';
-import type { DeviceResponse, DeviceStatus, LocationResponse } from '@signage/shared-types';
+import type { DeviceResponse, DeviceStatus, PlaybackProblem } from '@signage/shared-types';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { AutoRefresh } from '@/components/auto-refresh';
-import { LocationField, PairingCodeField, TextField } from '@/components/fields';
+import { ChoiceField, PairingCodeField, TextField } from '@/components/fields';
 import { FormDialog } from '@/components/form-dialog';
 import { LocalTime } from '@/components/local-time';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { disconnectDevice, pairDevice, removeDevice, repairDevice, updateDevice } from '@/lib/actions';
+import { type Choice, choices } from '@/lib/all-pages';
 import { deviceDetails } from '@/lib/device-details';
 import { pageNumber } from '@/lib/pagination';
 import { canManage, getSessionApi, orNotFound, requireUser } from '@/lib/session';
@@ -23,6 +23,12 @@ const STATUS: Record<DeviceStatus, { label: string; variant: ComponentProps<type
   disconnected: { label: 'Not paired', variant: 'outline' },
 };
 
+const PROBLEMS: Record<PlaybackProblem, string> = {
+  storage_full: 'Not enough storage on the TV',
+  download_failed: 'Download failed, retrying',
+  playback_failed: 'The TV cannot play these files',
+};
+
 export default async function DevicesPage({
   params,
   searchParams,
@@ -31,10 +37,12 @@ export default async function DevicesPage({
   const { organizationId } = await params;
   const page = pageNumber((await searchParams).page);
   const api = await getSessionApi();
-  const [devices, locations] = await orNotFound(
+  const [devices, locations, groups, playlists] = await orNotFound(
     Promise.all([
       api.devices.list(organizationId, { page }),
-      manage ? allLocations(api, organizationId) : [],
+      manage ? choices((query) => api.locations.list(organizationId, query)) : [],
+      manage ? choices((query) => api.deviceGroups.list(organizationId, query)) : [],
+      manage ? choices((query) => api.playlists.list(organizationId, query)) : [],
     ]),
   );
 
@@ -53,7 +61,7 @@ export default async function DevicesPage({
           >
             <PairingCodeField />
             <TextField label="Name" name="name" maxLength={100} placeholder="Entrance TV" />
-            <LocationField locations={locations} />
+            <ChoiceField label="Location" name="locationId" choices={locations} />
           </FormDialog>
         )}
       </div>
@@ -75,6 +83,7 @@ export default async function DevicesPage({
               <TableHead>Name</TableHead>
               <TableHead>Location</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Playlist</TableHead>
               <TableHead>Last seen</TableHead>
               {manage && <TableHead className="text-right">Actions</TableHead>}
             </TableRow>
@@ -86,14 +95,27 @@ export default async function DevicesPage({
                   <div className="font-medium">{device.name}</div>
                   <div className="text-muted-foreground">{deviceDetails(device)}</div>
                 </TableCell>
-                <TableCell>{device.locationName}</TableCell>
+                <TableCell>
+                  <div>{device.locationName}</div>
+                  <div className="text-muted-foreground">{device.groupName}</div>
+                </TableCell>
                 <TableCell>
                   <Badge variant={STATUS[device.status].variant}>{STATUS[device.status].label}</Badge>
+                </TableCell>
+                <TableCell>
+                  <div>{playlistText(device)}</div>
+                  <div className="text-muted-foreground">{playbackText(device)}</div>
                 </TableCell>
                 <TableCell>{device.lastSeenAt ? <LocalTime value={device.lastSeenAt} /> : 'Never'}</TableCell>
                 {manage && (
                   <TableCell>
-                    <DeviceActions organizationId={organizationId} device={device} locations={locations} />
+                    <DeviceActions
+                      organizationId={organizationId}
+                      device={device}
+                      locations={locations}
+                      groups={groups}
+                      playlists={playlists}
+                    />
                   </TableCell>
                 )}
               </TableRow>
@@ -110,10 +132,14 @@ function DeviceActions({
   organizationId,
   device,
   locations,
+  groups,
+  playlists,
 }: {
   organizationId: string;
   device: DeviceResponse;
-  locations: { id: string; name: string }[];
+  locations: Choice[];
+  groups: Choice[];
+  playlists: Choice[];
 }) {
   return (
     <div className="flex justify-end gap-2">
@@ -125,7 +151,26 @@ function DeviceActions({
         action={updateDevice.bind(null, organizationId, device.id)}
       >
         <TextField label="Name" name="name" maxLength={100} defaultValue={device.name} />
-        <LocationField locations={locations} defaultValue={device.locationId} />
+        <ChoiceField
+          label="Location"
+          name="locationId"
+          choices={locations}
+          defaultValue={device.locationId}
+        />
+        <ChoiceField
+          label="Group"
+          name="groupId"
+          choices={groups}
+          defaultValue={device.groupId}
+          emptyLabel="None"
+        />
+        <ChoiceField
+          label="Playlist"
+          name="playlistId"
+          choices={playlists}
+          defaultValue={device.playlistId}
+          emptyLabel="Same as its group"
+        />
       </FormDialog>
       {device.status !== 'online' && (
         <FormDialog
@@ -163,17 +208,14 @@ function DeviceActions({
   );
 }
 
-/** For the location picker, which needs every location rather than one page. */
-async function allLocations(
-  api: ApiClient,
-  organizationId: string,
-): Promise<Pick<LocationResponse, 'id' | 'name'>[]> {
-  const limit = 100;
-  const first = await api.locations.list(organizationId, { limit });
-  const rest = await Promise.all(
-    Array.from({ length: Math.ceil(first.total / limit) - 1 }, (_, index) =>
-      api.locations.list(organizationId, { page: index + 2, limit }),
-    ),
-  );
-  return [first, ...rest].flatMap(({ items }) => items.map(({ id, name }) => ({ id, name })));
+/** What is on screen now if the TV is connected, else what it plays by default. */
+function playlistText({ status, activePlaylistName, playlistName }: DeviceResponse): string {
+  return (status === 'online' ? activePlaylistName : null) ?? playlistName ?? 'None';
+}
+
+function playbackText({ status, playlistUpToDate, playbackProblem }: DeviceResponse): string {
+  // Reports from a TV that is not connected say nothing about now.
+  if (playlistUpToDate === null || status !== 'online') return '';
+  if (playbackProblem) return PROBLEMS[playbackProblem];
+  return playlistUpToDate ? 'Up to date' : 'Updating';
 }

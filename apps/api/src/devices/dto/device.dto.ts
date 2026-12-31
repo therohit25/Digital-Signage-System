@@ -2,13 +2,16 @@ import type {
   DeviceHeartbeatRequest,
   DevicePairingStatusRequest,
   PairDeviceRequest,
+  PlaybackProblem,
   RepairDeviceRequest,
   UpdateDeviceRequest,
 } from '@signage/shared-types';
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsMongoId, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsMongoId, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { IsName, Omittable } from '../../common/validation/decorators.js';
+
+const PLAYBACK_PROBLEMS: PlaybackProblem[] = ['storage_full', 'download_failed', 'playback_failed'];
 
 const IsPairingCode = () =>
   applyDecorators(
@@ -43,6 +46,14 @@ export class UpdateDeviceDto implements UpdateDeviceRequest {
   @Omittable()
   @IsMongoId()
   locationId?: string;
+
+  @IsOptional()
+  @IsMongoId()
+  groupId?: string | null;
+
+  @IsOptional()
+  @IsMongoId()
+  playlistId?: string | null;
 }
 
 export class PairingStatusDto implements DevicePairingStatusRequest {
@@ -58,4 +69,17 @@ export class HeartbeatDto implements DeviceHeartbeatRequest {
 
   @Matches(/^\d{1,5}x\d{1,5}$/)
   screenSize: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  playlistRevision: string | null = null;
+
+  @IsOptional()
+  @IsMongoId()
+  activePlaylistId: string | null = null;
+
+  @IsOptional()
+  @IsIn(PLAYBACK_PROBLEMS)
+  playbackProblem: PlaybackProblem | null = null;
 }

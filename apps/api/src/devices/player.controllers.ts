@@ -15,7 +15,7 @@ import { DevicesService } from './devices.service.js';
 import { HeartbeatDto, PairingStatusDto } from './dto/device.dto.js';
 
 /** All TVs at a venue usually share one public IP address. */
-const VENUE_LIMIT = { default: { limit: 3_000, ttl: 60_000 } };
+export const VENUE_LIMIT = { default: { limit: 3_000, ttl: 60_000 } };
 
 @Controller('device-pairings')
 @Public()
@@ -45,16 +45,12 @@ export class DeviceController {
 
   @Post('heartbeat')
   @HttpCode(HttpStatus.OK)
-  async heartbeat(
+  heartbeat(
     @CurrentDevice() device: HydratedDocument<Device>,
     @Body() dto: HeartbeatDto,
     @Headers('user-agent') userAgent?: string,
   ): Promise<DeviceHeartbeatResponse> {
-    await this.devices.recordHeartbeat(device, dto, userAgent);
-    return {
-      device: await this.devices.identity(device),
-      rotateCredentials: this.devices.shouldRotateToken(device),
-    };
+    return this.devices.heartbeat(device, dto, userAgent);
   }
 
   @Post('credentials/rotate')

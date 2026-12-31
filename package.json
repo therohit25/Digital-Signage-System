@@ -16,6 +16,7 @@
     "typecheck": "pnpm build:packages && pnpm -r run typecheck",
     "test": "pnpm build:packages && pnpm -r run test",
     "test:e2e": "pnpm build:packages && pnpm -r run test:e2e",
+    "storage:check": "pnpm --filter @signage/api... run build && pnpm --filter @signage/api run storage:check",
     "create-super-admin": "pnpm --filter @signage/api... run build && pnpm --filter @signage/api run create-super-admin"
   }
 }

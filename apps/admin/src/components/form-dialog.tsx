@@ -51,7 +51,7 @@ export function FormDialog({
       >
         {trigger}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-dvh overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

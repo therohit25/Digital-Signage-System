@@ -112,6 +112,8 @@ describe('devices', () => {
       expect((await heartbeat(token).expect(200)).body).toEqual({
         device: { id: device.id, name: 'Entrance TV', locationName: 'Lobby' },
         rotateCredentials: false,
+        playlistRevision: null,
+        serverTime: expect.any(String),
       });
       expect(await find(device.id)).toMatchObject({ status: 'online', ...REPORT });
     });

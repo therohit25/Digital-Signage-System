@@ -4,12 +4,26 @@
  */
 export type DeviceStatus = 'connecting' | 'online' | 'offline' | 'disconnected';
 
+/** Why a TV cannot play its playlist as intended. */
+export type PlaybackProblem = 'storage_full' | 'download_failed' | 'playback_failed';
+
 export interface DeviceResponse {
   id: string;
   name: string;
   locationId: string;
   locationName: string;
   status: DeviceStatus;
+  groupId: string | null;
+  groupName: string | null;
+  /** The device's own playlist, which replaces that of its group. */
+  playlistId: string | null;
+  /** What it plays while no schedule applies: its own playlist or that of its group. */
+  playlistName: string | null;
+  /** What the TV last reported to be playing. */
+  activePlaylistName: string | null;
+  /** Whether the TV has the current playlists and schedules. Null when it has none. */
+  playlistUpToDate: boolean | null;
+  playbackProblem: PlaybackProblem | null;
   lastSeenAt: string | null;
   playerVersion: string | null;
   /** The browser's user agent, which tells TV platforms apart. */
@@ -35,6 +49,10 @@ export interface RepairDeviceRequest {
 export interface UpdateDeviceRequest {
   name?: string;
   locationId?: string;
+  /** Null takes it out of its group. */
+  groupId?: string | null;
+  /** Null removes its own playlist, so that it follows its group. */
+  playlistId?: string | null;
 }
 
 /** Answer to a TV asking to be paired. */
@@ -64,12 +82,21 @@ export interface DeviceIdentity {
 export interface DeviceHeartbeatRequest {
   playerVersion: string;
   screenSize: string;
+  /** Revision of the manifest in use. */
+  playlistRevision?: string | null;
+  /** The playlist on screen. */
+  activePlaylistId?: string | null;
+  playbackProblem?: PlaybackProblem | null;
 }
 
 export interface DeviceHeartbeatResponse {
   device: DeviceIdentity;
   /** True when the TV should replace its token through `/device/credentials/rotate`. */
   rotateCredentials: boolean;
+  /** When this differs from what the TV has, it should fetch its manifest. */
+  playlistRevision: string | null;
+  /** Lets TVs with a wrong clock follow their schedules. */
+  serverTime: string;
 }
 
 export interface DeviceCredentialsResponse {

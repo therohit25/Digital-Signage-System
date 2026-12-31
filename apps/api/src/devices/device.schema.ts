@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { PlaybackProblem } from '@signage/shared-types';
 import { SchemaTypes, type Types } from 'mongoose';
 
 @Schema({ collection: 'devices', timestamps: true })
@@ -29,6 +30,24 @@ export class Device {
   @Prop({ type: Date, default: null })
   revokedAt: Date | null;
 
+  @Prop({ type: SchemaTypes.ObjectId, default: null })
+  groupId: Types.ObjectId | null;
+
+  /** Replaces the playlist of the group. */
+  @Prop({ type: SchemaTypes.ObjectId, default: null })
+  playlistId: Types.ObjectId | null;
+
+  /** Revision of the manifest that the TV last reported to have. */
+  @Prop({ type: String, default: null })
+  playlistRevision: string | null;
+
+  /** What the TV last reported to be playing. */
+  @Prop({ type: SchemaTypes.ObjectId, default: null })
+  activePlaylistId: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  playbackProblem: PlaybackProblem | null;
+
   @Prop({ type: Date, default: null })
   lastSeenAt: Date | null;
 
@@ -52,5 +71,7 @@ DeviceSchema.index(
   { unique: true, collation: { locale: 'en', strength: 2 } },
 );
 DeviceSchema.index({ organizationId: 1, locationId: 1 });
+DeviceSchema.index({ organizationId: 1, groupId: 1 });
+DeviceSchema.index({ organizationId: 1, playlistId: 1 });
 DeviceSchema.index({ tokenHash: 1 }, { unique: true, sparse: true });
 DeviceSchema.index({ pendingTokenHash: 1 }, { unique: true, sparse: true });

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.config.e2e.ts",
     "db:indexes": "node dist/cli/create-indexes.js",
+    "storage:check": "node dist/cli/check-storage.js",
     "create-super-admin": "node dist/cli/create-super-admin.js"
   },
   "dependencies": {
@@ -23,9 +24,11 @@
     "@nestjs/throttler": "^6.8.0",
     "@node-rs/argon2": "^2.2.2",
     "@signage/shared-types": "workspace:*",
+    "@supabase/storage-js": "^2.121.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^9.0.0",
+    "image-size": "^2.4.0",
     "mongoose": "^9.13.0",
     "nestjs-pino": "^5.3.2",
     "pino-http": "^11.0.0",
