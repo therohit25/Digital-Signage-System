@@ -1,8 +1,12 @@
 import type { UserResponse } from '@signage/shared-types';
+import { UsersIcon } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import { NewPasswordField, RoleField, TextField } from '@/components/fields';
 import { FormDialog } from '@/components/form-dialog';
 import { LocalTime } from '@/components/local-time';
+import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
+import { RowActions } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { createUser, resetPassword, setUserActive, updateUser } from '@/lib/actions';
@@ -25,8 +29,10 @@ export default async function UsersPage({
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Users</h2>
+      <PageHeader
+        title="Users"
+        description="Admins can change everything in this organization. Viewers can only look."
+      >
         <FormDialog
           primary
           trigger="Add user"
@@ -43,9 +49,11 @@ export default async function UsersPage({
             hint={TEMPORARY_PASSWORD_HINT}
           />
         </FormDialog>
-      </div>
+      </PageHeader>
       {users.total === 0 ? (
-        <p className="text-muted-foreground">No users yet.</p>
+        <EmptyState icon={UsersIcon} title="No users yet">
+          Add the people who look after this organization&apos;s screens.
+        </EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -54,7 +62,7 @@ export default async function UsersPage({
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Last sign-in</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -66,7 +74,7 @@ export default async function UsersPage({
                 </TableCell>
                 <TableCell>{user.role === 'org_admin' ? 'Admin' : 'Viewer'}</TableCell>
                 <TableCell>
-                  <Badge variant={user.active ? 'secondary' : 'destructive'}>
+                  <Badge variant={user.active ? 'success' : 'destructive'}>
                     {user.active ? 'Active' : 'Deactivated'}
                   </Badge>
                 </TableCell>
@@ -97,49 +105,50 @@ function UserActions({
   user: UserResponse;
   isSelf: boolean;
 }) {
+  const verb = user.active ? 'Deactivate' : 'Reactivate';
   return (
-    <div className="flex justify-end gap-2">
-      <FormDialog
-        trigger="Edit"
-        triggerLabel={`Edit ${user.name}`}
-        title="Edit user"
-        submitLabel="Save"
-        action={updateUser.bind(null, organizationId, user.id)}
-      >
-        <TextField label="Name" name="name" maxLength={100} defaultValue={user.name} />
-        {!isSelf && <RoleField defaultValue={user.role === 'org_admin' ? 'org_admin' : 'viewer'} />}
-      </FormDialog>
-      {!isSelf && (
-        <>
-          <FormDialog
-            trigger="Reset password"
-            triggerLabel={`Reset password for ${user.name}`}
-            title={`Reset password for ${user.name}`}
-            description="This signs them out everywhere."
-            submitLabel="Reset password"
-            action={resetPassword.bind(null, organizationId, user.id)}
-          >
-            <NewPasswordField
-              label="Temporary password"
-              name="temporaryPassword"
-              hint={TEMPORARY_PASSWORD_HINT}
-            />
-          </FormDialog>
-          <FormDialog
-            trigger={user.active ? 'Deactivate' : 'Reactivate'}
-            triggerLabel={`${user.active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
-            title={`${user.active ? 'Deactivate' : 'Reactivate'} ${user.name}?`}
-            description={
-              user.active
-                ? 'They will be signed out and unable to sign in.'
-                : 'They will be able to sign in again.'
-            }
-            submitLabel={user.active ? 'Deactivate' : 'Reactivate'}
-            destructive={user.active}
-            action={setUserActive.bind(null, organizationId, user.id, !user.active)}
-          />
-        </>
-      )}
+    <div className="flex justify-end">
+      <RowActions
+        name={user.name}
+        actions={[
+          {
+            label: 'Edit',
+            title: 'Edit user',
+            submitLabel: 'Save',
+            action: updateUser.bind(null, organizationId, user.id),
+            children: (
+              <>
+                <TextField label="Name" name="name" maxLength={100} defaultValue={user.name} />
+                {!isSelf && <RoleField defaultValue={user.role === 'org_admin' ? 'org_admin' : 'viewer'} />}
+              </>
+            ),
+          },
+          !isSelf && {
+            label: 'Reset password',
+            title: `Reset password for ${user.name}`,
+            description: 'This signs them out everywhere.',
+            submitLabel: 'Reset password',
+            action: resetPassword.bind(null, organizationId, user.id),
+            children: (
+              <NewPasswordField
+                label="Temporary password"
+                name="temporaryPassword"
+                hint={TEMPORARY_PASSWORD_HINT}
+              />
+            ),
+          },
+          !isSelf && {
+            label: verb,
+            title: `${verb} ${user.name}?`,
+            description: user.active
+              ? 'They will be signed out and unable to sign in.'
+              : 'They will be able to sign in again.',
+            submitLabel: verb,
+            destructive: user.active,
+            action: setUserActive.bind(null, organizationId, user.id, !user.active),
+          },
+        ]}
+      />
     </div>
   );
 }

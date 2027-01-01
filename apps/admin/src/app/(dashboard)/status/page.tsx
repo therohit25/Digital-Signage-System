@@ -11,6 +11,7 @@ export default async function StatusPage() {
   const readiness = await getReadiness();
 
   return (
+    <main className="py-6 lg:py-8">
     <Card className="max-w-xl">
       <CardHeader>
         <CardTitle>
@@ -25,6 +26,7 @@ export default async function StatusPage() {
         </dl>
       </CardContent>
     </Card>
+    </main>
   );
 }
 
@@ -37,7 +39,7 @@ function StatusRow({ label, up }: { label: string; up: boolean | null }) {
         {up === null ? (
           <Badge variant="outline">Unknown</Badge>
         ) : (
-          <Badge variant={up ? 'secondary' : 'destructive'}>{up ? 'Up' : 'Down'}</Badge>
+          <Badge variant={up ? 'success' : 'destructive'}>{up ? 'Up' : 'Down'}</Badge>
         )}
       </dd>
     </div>

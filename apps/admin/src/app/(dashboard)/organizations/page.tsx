@@ -1,7 +1,10 @@
+import { Building2Icon } from 'lucide-react';
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { TextField } from '@/components/fields';
 import { FormDialog } from '@/components/form-dialog';
 import { LocalTime } from '@/components/local-time';
+import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -17,9 +20,11 @@ export default async function OrganizationsPage({ searchParams }: PageProps<'/or
   const organizations = await orNotFound((await getSessionApi()).organizations.list({ page }));
 
   return (
-    <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Organizations</h1>
+    <main className="flex flex-col gap-6 py-6 lg:py-8">
+      <PageHeader
+        title="Organizations"
+        description="Each one has its own screens, content and users, hidden from the others."
+      >
         <FormDialog
           primary
           trigger="Add organization"
@@ -29,9 +34,11 @@ export default async function OrganizationsPage({ searchParams }: PageProps<'/or
         >
           <TextField label="Name" name="name" maxLength={100} />
         </FormDialog>
-      </div>
+      </PageHeader>
       {organizations.total === 0 ? (
-        <p className="text-muted-foreground">No organizations yet. Add the first one to get started.</p>
+        <EmptyState icon={Building2Icon} title="No organizations yet">
+          Add the first one to get started.
+        </EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -46,14 +53,14 @@ export default async function OrganizationsPage({ searchParams }: PageProps<'/or
               <TableRow key={organization.id}>
                 <TableCell>
                   <Link
-                    href={`/organizations/${organization.id}/locations`}
+                    href={`/organizations/${organization.id}/overview`}
                     className="font-medium underline-offset-4 hover:underline"
                   >
                     {organization.name}
                   </Link>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={organization.status === 'active' ? 'secondary' : 'destructive'}>
+                  <Badge variant={organization.status === 'active' ? 'success' : 'destructive'}>
                     {organization.status === 'active' ? 'Active' : 'Suspended'}
                   </Badge>
                 </TableCell>
@@ -66,6 +73,6 @@ export default async function OrganizationsPage({ searchParams }: PageProps<'/or
         </Table>
       )}
       <Pagination {...organizations} />
-    </>
+    </main>
   );
 }

@@ -46,6 +46,8 @@ body {
   align-items: center;
   justify-content: center;
   height: 100%;
+  background: #0d2c36;
+  text-align: center;
 }
 
 .screen h1 {
@@ -56,6 +58,10 @@ body {
 .code {
   margin: 0 0 3vh;
   font-family: Consolas, 'DejaVu Sans Mono', monospace;
+  padding: 1vh 5vh;
+  border-radius: 2vh;
+  background: #fff;
+  color: #0d2c36;
   font-size: 20vh;
   font-weight: bold;
   line-height: 1.2;
@@ -63,8 +69,17 @@ body {
 
 .hint {
   margin: 0 0 1vh;
-  color: #c4c4c4;
+  color: #bfd3d9;
   font-size: 3vh;
+}
+
+.steps {
+  margin: 1vh 0 0;
+  padding-left: 4vh;
+  color: #bfd3d9;
+  font-size: 3vh;
+  line-height: 1.6;
+  text-align: left;
 }
 
 .dot {

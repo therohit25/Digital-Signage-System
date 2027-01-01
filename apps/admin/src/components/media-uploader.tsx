@@ -1,8 +1,10 @@
 'use client';
 
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { UploadIcon } from 'lucide-react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { uploadFile } from '@/lib/upload-file';
+import { cn } from '@/lib/utils';
 
 interface Upload {
   id: number;
@@ -14,6 +16,7 @@ interface Upload {
 
 export function MediaUploader({ organizationId }: { organizationId: string }) {
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
   const busy = uploads.some(({ status }) => status === 'waiting' || status === 'uploading');
@@ -25,10 +28,9 @@ export function MediaUploader({ organizationId }: { organizationId: string }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [busy]);
 
-  async function start(event: ChangeEvent<HTMLInputElement>) {
-    const batch = Array.from(event.target.files ?? [], (file) => ({ file, id: nextId.current++ }));
-    // Lets the same file be chosen again.
-    event.target.value = '';
+  async function start(files: File[]) {
+    if (busy || files.length === 0) return;
+    const batch = files.map((file) => ({ file, id: nextId.current++ }));
 
     const update = (id: number, change: Partial<Upload>) =>
       setUploads((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -52,31 +54,54 @@ export function MediaUploader({ organizationId }: { organizationId: string }) {
     }
   }
 
-  // Finished files appear in the table below.
+  function onDragOver(event: DragEvent) {
+    // Without this, the browser opens the file instead.
+    event.preventDefault();
+    setDragging(!busy);
+  }
+
+  function onDrop(event: DragEvent) {
+    event.preventDefault();
+    setDragging(false);
+    void start(Array.from(event.dataTransfer.files));
+  }
+
+  // Finished files appear in the grid below.
   const visible = uploads.filter(({ status }) => status !== 'done');
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Media</h2>
+      <div
+        onDragOver={onDragOver}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={cn(
+          'flex flex-wrap items-center justify-center gap-x-4 gap-y-3 rounded-xl border border-dashed border-input px-5 py-7 text-sm text-muted-foreground',
+          dragging && 'border-primary bg-accent text-foreground',
+        )}
+      >
         <input
           ref={input}
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp,video/mp4"
-          onChange={start}
+          onChange={({ target }) => {
+            const files = Array.from(target.files ?? []);
+            // Lets the same file be chosen again.
+            target.value = '';
+            void start(files);
+          }}
           aria-label="Files to upload"
           className="hidden"
         />
+        <span className="max-sm:hidden">{dragging ? 'Drop to upload' : 'Drop files here, or'}</span>
         <Button onClick={() => input.current?.click()} disabled={busy}>
+          <UploadIcon />
           {busy ? 'Uploading…' : 'Upload files'}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        JPEG, PNG and WebP images, and MP4 videos in H.264 format.
-      </p>
       {visible.length > 0 && (
-        <ul className="flex flex-col gap-2 rounded-lg border p-3 text-sm" aria-live="polite">
+        <ul className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm" aria-live="polite">
           {visible.map(({ id, name, progress, status, error }) => (
             <li key={id} className="flex items-center justify-between gap-4">
               <span className="min-w-0 truncate">{name}</span>
@@ -85,7 +110,7 @@ export function MediaUploader({ organizationId }: { organizationId: string }) {
               ) : status === 'waiting' ? (
                 <span className="text-muted-foreground">Waiting</span>
               ) : (
-                <progress value={progress} aria-label={`Uploading ${name}`} />
+                <progress className="accent-primary" value={progress} aria-label={`Uploading ${name}`} />
               )}
             </li>
           ))}

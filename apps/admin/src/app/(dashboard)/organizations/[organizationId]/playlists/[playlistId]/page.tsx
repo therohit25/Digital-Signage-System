@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PageHeader } from '@/components/page-header';
 import { PlaylistEditor } from '@/components/playlist-editor';
 import { allPages } from '@/lib/all-pages';
 import { canManage, getSessionApi, orNotFound, requireUser } from '@/lib/session';
@@ -23,15 +23,10 @@ export default async function PlaylistPage({
 
   return (
     <>
-      <div>
-        <Link
-          href={`/organizations/${organizationId}/playlists`}
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          All playlists
-        </Link>
-        <h2 className="text-lg font-medium">{playlist.name}</h2>
-      </div>
+      <PageHeader
+        title={playlist.name}
+        back={{ href: `/organizations/${organizationId}/playlists`, label: 'All playlists' }}
+      />
       <PlaylistEditor
         organizationId={organizationId}
         playlist={playlist}

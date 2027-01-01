@@ -1,11 +1,15 @@
 import type { DeviceResponse } from '@signage/shared-types';
+import { MonitorIcon } from 'lucide-react';
 import Link from 'next/link';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { DevicePlaylist, DeviceStatusBadge } from '@/components/device-status';
+import { EmptyState } from '@/components/empty-state';
 import { ChoiceField, PairingCodeField, TextField } from '@/components/fields';
 import { FormDialog } from '@/components/form-dialog';
 import { LocalTime } from '@/components/local-time';
+import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
+import { RowActions } from '@/components/row-actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { disconnectDevice, pairDevice, removeDevice, repairDevice, updateDevice } from '@/lib/actions';
 import { type Choice, choices } from '@/lib/all-pages';
@@ -35,8 +39,10 @@ export default async function DevicesPage({
   return (
     <>
       <AutoRefresh seconds={15} />
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Devices</h2>
+      <PageHeader
+        title="Devices"
+        description="Each device is one TV. It plays its own playlist or that of its group, unless a schedule is running."
+      >
         {manage && locations.length > 0 && (
           <FormDialog
             primary
@@ -50,28 +56,34 @@ export default async function DevicesPage({
             <ChoiceField label="Location" name="locationId" choices={locations} />
           </FormDialog>
         )}
-      </div>
-      {manage && locations.length === 0 && (
-        <p>
-          Devices belong to a location.{' '}
-          <Link href={`/organizations/${organizationId}/locations`} className="underline underline-offset-4">
-            Add a location first
-          </Link>
-          .
-        </p>
-      )}
+      </PageHeader>
       {devices.total === 0 ? (
-        <p className="text-muted-foreground">No devices yet.</p>
+        <EmptyState icon={MonitorIcon} title="No devices yet">
+          {manage && locations.length === 0 ? (
+            <>
+              Devices belong to a location.{' '}
+              <Link
+                href={`/organizations/${organizationId}/locations`}
+                className="text-foreground underline underline-offset-4"
+              >
+                Add a location first
+              </Link>
+              .
+            </>
+          ) : (
+            'Open the player on a TV. It shows a code to enter here. A browser window works too, for trying it out.'
+          )}
+        </EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Location</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Playlist</TableHead>
+              <TableHead>Location</TableHead>
               <TableHead>Last seen</TableHead>
-              {manage && <TableHead className="text-right">Actions</TableHead>}
+              {manage && <TableHead><span className="sr-only">Actions</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -87,14 +99,14 @@ export default async function DevicesPage({
                   <div className="text-muted-foreground">{deviceDetails(device)}</div>
                 </TableCell>
                 <TableCell>
-                  <div>{device.locationName}</div>
-                  <div className="text-muted-foreground">{device.groupName}</div>
-                </TableCell>
-                <TableCell>
                   <DeviceStatusBadge status={device.status} />
                 </TableCell>
                 <TableCell>
                   <DevicePlaylist device={device} />
+                </TableCell>
+                <TableCell>
+                  <div>{device.locationName}</div>
+                  <div className="text-muted-foreground">{device.groupName}</div>
                 </TableCell>
                 <TableCell>{device.lastSeenAt ? <LocalTime value={device.lastSeenAt} /> : 'Never'}</TableCell>
                 {manage && (
@@ -132,67 +144,68 @@ function DeviceActions({
   playlists: Choice[];
 }) {
   return (
-    <div className="flex justify-end gap-2">
-      <FormDialog
-        trigger="Edit"
-        triggerLabel={`Edit ${device.name}`}
-        title="Edit device"
-        submitLabel="Save"
-        action={updateDevice.bind(null, organizationId, device.id)}
-      >
-        <TextField label="Name" name="name" maxLength={100} defaultValue={device.name} />
-        <ChoiceField
-          label="Location"
-          name="locationId"
-          choices={locations}
-          defaultValue={device.locationId}
-        />
-        <ChoiceField
-          label="Group"
-          name="groupId"
-          choices={groups}
-          defaultValue={device.groupId}
-          emptyLabel="None"
-        />
-        <ChoiceField
-          label="Playlist"
-          name="playlistId"
-          choices={playlists}
-          defaultValue={device.playlistId}
-          emptyLabel="Same as its group"
-        />
-      </FormDialog>
-      {device.status !== 'online' && (
-        <FormDialog
-          trigger="Pair again"
-          triggerLabel={`Pair ${device.name} again`}
-          title={`Pair ${device.name} again`}
-          description="Connects a TV to this device, for example a replacement. A TV paired with it before stops working."
-          submitLabel="Pair"
-          action={repairDevice.bind(null, organizationId, device.id)}
-        >
-          <PairingCodeField />
-        </FormDialog>
-      )}
-      {device.status !== 'disconnected' && (
-        <FormDialog
-          trigger="Disconnect"
-          triggerLabel={`Disconnect ${device.name}`}
-          title={`Disconnect ${device.name}?`}
-          description="The TV loses access and shows a pairing code within a minute if it is online. The device stays in this list."
-          submitLabel="Disconnect"
-          destructive
-          action={disconnectDevice.bind(null, organizationId, device.id)}
-        />
-      )}
-      <FormDialog
-        trigger="Remove"
-        triggerLabel={`Remove ${device.name}`}
-        title={`Remove ${device.name}?`}
-        description="The TV loses access and the device is deleted. This cannot be undone."
-        submitLabel="Remove"
-        destructive
-        action={removeDevice.bind(null, organizationId, device.id)}
+    <div className="flex justify-end">
+      <RowActions
+        name={device.name}
+        actions={[
+          {
+            label: 'Edit',
+            title: 'Edit device',
+            submitLabel: 'Save',
+            action: updateDevice.bind(null, organizationId, device.id),
+            children: (
+              <>
+                <TextField label="Name" name="name" maxLength={100} defaultValue={device.name} />
+                <ChoiceField
+                  label="Location"
+                  name="locationId"
+                  choices={locations}
+                  defaultValue={device.locationId}
+                />
+                <ChoiceField
+                  label="Group"
+                  name="groupId"
+                  choices={groups}
+                  defaultValue={device.groupId}
+                  emptyLabel="None"
+                />
+                <ChoiceField
+                  label="Playlist"
+                  name="playlistId"
+                  choices={playlists}
+                  defaultValue={device.playlistId}
+                  emptyLabel="Same as its group"
+                />
+              </>
+            ),
+          },
+          device.status !== 'online' && {
+            label: 'Pair again',
+            title: `Pair ${device.name} again`,
+            description:
+              'Connects a TV to this device, for example a replacement. A TV paired with it before stops working.',
+            submitLabel: 'Pair',
+            action: repairDevice.bind(null, organizationId, device.id),
+            children: <PairingCodeField />,
+          },
+          device.status !== 'disconnected' && {
+            label: 'Disconnect',
+            title: `Disconnect ${device.name}?`,
+            description:
+              'The TV loses access and shows a pairing code within a minute if it is online. The device stays in this list.',
+            submitLabel: 'Disconnect',
+            destructive: true,
+            action: disconnectDevice.bind(null, organizationId, device.id),
+          },
+          {
+            label: 'Remove',
+            title: `Remove ${device.name}?`,
+            description: 'The TV loses access and the device is deleted. This cannot be undone.',
+            submitLabel: 'Remove',
+            destructive: true,
+            action: removeDevice.bind(null, organizationId, device.id),
+          },
+        ]}
       />
     </div>
   );

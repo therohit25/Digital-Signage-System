@@ -344,6 +344,7 @@ function toResponse(
     status: statusOf(device),
     playlistId: device.playlistId?.toString() ?? null,
     playlistName: playlist?.name ?? null,
+    activePlaylistId: device.activePlaylistId?.toString() ?? null,
     activePlaylistName: related.playlists.get(String(device.activePlaylistId))?.name ?? null,
     playlistUpToDate: revision === null ? null : device.playlistRevision === revision,
     playbackProblem: device.playbackProblem,

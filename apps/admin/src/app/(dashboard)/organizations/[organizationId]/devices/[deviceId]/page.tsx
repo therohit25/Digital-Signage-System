@@ -1,9 +1,9 @@
 import type { DeviceCommandStatus, DeviceCommandType, OnlinePeriod } from '@signage/shared-types';
-import Link from 'next/link';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { DevicePlaylist, DeviceStatusBadge, PROBLEMS } from '@/components/device-status';
 import { FormDialog } from '@/components/form-dialog';
 import { LocalTime } from '@/components/local-time';
+import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { Stat } from '@/components/stat';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -64,40 +64,30 @@ export default async function DevicePage({
   return (
     <>
       <AutoRefresh seconds={15} />
-      <div>
-        <Link
-          href={`/organizations/${organizationId}/devices`}
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          All devices
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-medium">{device.name}</h2>
-          <DeviceStatusBadge status={device.status} />
-          {manage && device.status !== 'disconnected' && (
-            <div className="ml-auto flex gap-2">
-              {COMMANDS.map(({ type, label, description, destructive }) => (
-                <FormDialog
-                  key={type}
-                  trigger={label}
-                  title={`${label}: ${device.name}`}
-                  description={`${description} An online TV reacts within about a minute.`}
-                  submitLabel={label}
-                  destructive={destructive}
-                  action={sendDeviceCommand.bind(null, organizationId, device.id, type)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {[device.locationName, device.groupName, deviceDetails(device)].filter(Boolean).join(', ')}
-        </p>
-      </div>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <PageHeader
+        title={device.name}
+        back={{ href: `/organizations/${organizationId}/devices`, label: 'All devices' }}
+        badge={<DeviceStatusBadge status={device.status} />}
+        description={[device.locationName, device.groupName, deviceDetails(device)].filter(Boolean).join(', ')}
+      >
+        {manage &&
+          device.status !== 'disconnected' &&
+          COMMANDS.map(({ type, label, description, destructive }) => (
+            <FormDialog
+              key={type}
+              trigger={label}
+              title={`${label}: ${device.name}`}
+              description={`${description} An online TV reacts within about a minute.`}
+              submitLabel={label}
+              destructive={destructive}
+              action={sendDeviceCommand.bind(null, organizationId, device.id, type)}
+            />
+          ))}
+      </PageHeader>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
         <Stat label="Online, last 24 hours" value={percent(uptime.day)} />
         <Stat label="Online, last 7 days" value={percent(uptime.week)} />
-        <div className="col-span-2 rounded-xl border p-4">
+        <div className="col-span-2 bg-card p-4">
           <dt className="mb-1 text-sm text-muted-foreground">
             {device.status === 'online' ? 'Playing' : 'Playlist'}
           </dt>
@@ -108,7 +98,7 @@ export default async function DevicePage({
       </dl>
       {commands && commands.total > 0 && (
         <>
-          <h3 className="font-medium">Latest commands</h3>
+          <h2 className="text-lg font-semibold">Latest commands</h2>
           <Table>
             <TableHeader>
               <TableRow>
@@ -133,7 +123,7 @@ export default async function DevicePage({
           </Table>
         </>
       )}
-      <h3 className="font-medium">Times online</h3>
+      <h2 className="text-lg font-semibold">Times online</h2>
       {history.total === 0 ? (
         <p className="text-muted-foreground">Not online yet.</p>
       ) : (

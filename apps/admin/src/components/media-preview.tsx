@@ -2,7 +2,8 @@
 
 import type { MediaKind } from '@signage/shared-types';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { PlayIcon } from 'lucide-react';
+import { MediaThumbnail } from '@/components/media-thumbnail';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import type { DataResult } from '@/lib/action-result';
 import { getPreviewUrl } from '@/lib/actions';
@@ -14,7 +15,7 @@ interface MediaPreviewProps {
   kind: MediaKind;
 }
 
-/** Loads the file only when opened, because each view counts towards storage traffic. */
+/** A thumbnail that opens the file. The full file loads only then, because each view counts towards storage traffic. */
 export function MediaPreview({ organizationId, mediaId, name, kind }: MediaPreviewProps) {
   const [result, setResult] = useState<DataResult<{ url: string }> | null>(null);
 
@@ -25,10 +26,18 @@ export function MediaPreview({ organizationId, mediaId, name, kind }: MediaPrevi
 
   return (
     <Dialog onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button variant="outline" size="sm" aria-label={`Preview ${name}`} />}>
-        Preview
+      <DialogTrigger
+        aria-label={`Preview ${name}`}
+        className="relative block w-full cursor-pointer overflow-hidden rounded-lg outline-none hover:ring-3 hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring"
+      >
+        <MediaThumbnail organizationId={organizationId} mediaId={mediaId} kind={kind} className="w-full" />
+        {kind === 'video' && (
+          <span className="absolute bottom-2 left-2 flex size-8 items-center justify-center rounded-full bg-black/70 text-white">
+            <PlayIcon className="size-4 fill-current" aria-hidden="true" />
+          </span>
+        )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="truncate pr-8">{name}</DialogTitle>
         </DialogHeader>

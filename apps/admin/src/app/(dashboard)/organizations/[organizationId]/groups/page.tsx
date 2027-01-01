@@ -1,6 +1,11 @@
+import { LayoutGridIcon } from 'lucide-react';
+import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { ChoiceField, GroupMembersField, TextField } from '@/components/fields';
 import { FormDialog } from '@/components/form-dialog';
+import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
+import { RowActions } from '@/components/row-actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { deleteDeviceGroup, saveDeviceGroup } from '@/lib/actions';
 import { allPages, choices } from '@/lib/all-pages';
@@ -29,8 +34,10 @@ export default async function GroupsPage({
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Groups</h2>
+      <PageHeader
+        title="Groups"
+        description="TVs that show the same thing. Give the group a playlist and all of them play it, unless a device has its own."
+      >
         {manage && (
           <FormDialog
             primary
@@ -45,9 +52,11 @@ export default async function GroupsPage({
             <GroupMembersField devices={devices} groupId={null} />
           </FormDialog>
         )}
-      </div>
+      </PageHeader>
       {groups.total === 0 ? (
-        <p className="text-muted-foreground">No groups yet.</p>
+        <EmptyState icon={LayoutGridIcon} title="No groups yet">
+          Groups are optional. They save time when several TVs show the same playlist.
+        </EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -55,43 +64,61 @@ export default async function GroupsPage({
               <TableHead>Name</TableHead>
               <TableHead>Playlist</TableHead>
               <TableHead>Devices</TableHead>
-              {manage && <TableHead className="text-right">Actions</TableHead>}
+              {manage && <TableHead><span className="sr-only">Actions</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {groups.items.map((group) => (
               <TableRow key={group.id}>
                 <TableCell className="font-medium">{group.name}</TableCell>
-                <TableCell>{group.playlistName ?? 'None'}</TableCell>
+                <TableCell>
+                  {group.playlistId ? (
+                    <Link
+                      href={`/organizations/${organizationId}/playlists/${group.playlistId}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {group.playlistName}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">Nothing assigned</span>
+                  )}
+                </TableCell>
                 <TableCell>{group.deviceCount}</TableCell>
                 {manage && (
                   <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <FormDialog
-                        trigger="Edit"
-                        triggerLabel={`Edit ${group.name}`}
-                        title="Edit group"
-                        submitLabel="Save"
-                        action={saveDeviceGroup.bind(null, organizationId, group.id)}
-                      >
-                        <TextField label="Name" name="name" maxLength={100} defaultValue={group.name} />
-                        <ChoiceField
-                          label="Playlist"
-                          name="playlistId"
-                          choices={playlists}
-                          defaultValue={group.playlistId}
-                          emptyLabel="None"
-                        />
-                        <GroupMembersField devices={devices} groupId={group.id} />
-                      </FormDialog>
-                      <FormDialog
-                        trigger="Delete"
-                        triggerLabel={`Delete ${group.name}`}
-                        title={`Delete ${group.name}?`}
-                        description="Its devices are kept, but stop playing the playlist of this group. This cannot be undone."
-                        submitLabel="Delete"
-                        destructive
-                        action={deleteDeviceGroup.bind(null, organizationId, group.id)}
+                    <div className="flex justify-end">
+                      <RowActions
+                        name={group.name}
+                        actions={[
+                          {
+                            label: 'Edit',
+                            title: 'Edit group',
+                            submitLabel: 'Save',
+                            action: saveDeviceGroup.bind(null, organizationId, group.id),
+                            children: (
+                              <>
+                                <TextField label="Name" name="name" maxLength={100} defaultValue={group.name} />
+                                <ChoiceField
+                                  label="Playlist"
+                                  name="playlistId"
+                                  choices={playlists}
+                                  defaultValue={group.playlistId}
+                                  emptyLabel="None"
+                                />
+                                <GroupMembersField devices={devices} groupId={group.id} />
+                              </>
+                            ),
+                          },
+                          {
+                            label: 'Delete',
+                            title: `Delete ${group.name}?`,
+                            description:
+                              'Its devices are kept, but stop playing the playlist of this group. This cannot be undone.',
+                            submitLabel: 'Delete',
+                            destructive: true,
+                            action: deleteDeviceGroup.bind(null, organizationId, group.id),
+                          },
+                        ]}
                       />
                     </div>
                   </TableCell>

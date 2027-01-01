@@ -1,5 +1,6 @@
 import type { AuditAction, AuditLogResponse } from '@signage/shared-types';
 import { LocalTime } from '@/components/local-time';
+import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { pageNumber } from '@/lib/pagination';
@@ -50,7 +51,7 @@ export default async function ActivityPage({
 
   return (
     <>
-      <h2 className="text-lg font-medium">Activity</h2>
+      <PageHeader title="Activity" description="Who changed what, newest first." />
       <Table>
         <TableHeader>
           <TableRow>

@@ -101,8 +101,9 @@ export function GroupMembersField({
       <div className="flex max-h-52 flex-col gap-2 overflow-y-auto rounded-lg border p-3 text-sm">
         {devices.length === 0 && <p className="text-muted-foreground">No devices yet.</p>}
         {devices.map((device) => (
-          <label key={device.id} className="flex items-center gap-2">
+          <label key={device.id} className="flex min-h-8 items-center gap-2.5">
             <input
+              className="size-4 accent-primary"
               type="checkbox"
               name="deviceIds"
               value={device.id}
@@ -174,10 +175,14 @@ export function ScheduleFields({
       </div>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Weekdays</legend>
-        <div className="flex justify-between gap-2 text-sm">
+        <div className="grid grid-cols-7 gap-1.5 text-sm">
           {WEEKDAYS.map((name, index) => (
-            <label key={name} className="flex flex-col items-center gap-1">
+            <label
+              key={name}
+              className="flex h-10 cursor-pointer items-center justify-center rounded-lg border border-input text-muted-foreground select-none has-checked:border-primary has-checked:bg-primary has-checked:font-medium has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            >
               <input
+                className="sr-only"
                 type="checkbox"
                 name="days"
                 value={index + 1}
@@ -233,7 +238,7 @@ export function PairingCodeField() {
       spellCheck={false}
       maxLength={10}
       placeholder="ABC-DEF"
-      className="font-mono uppercase"
+      className="h-12 text-center font-mono text-xl tracking-[0.2em] uppercase md:text-xl"
       hint="Open the player on the TV to see its code."
     />
   );

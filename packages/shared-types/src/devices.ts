@@ -22,6 +22,7 @@ export interface DeviceResponse {
   /** What it plays while no schedule applies: its own playlist or that of its group. */
   playlistName: string | null;
   /** What the TV last reported to be playing. */
+  activePlaylistId: string | null;
   activePlaylistName: string | null;
   /** Whether the TV has the current playlists and schedules. Null when it has none. */
   playlistUpToDate: boolean | null;

@@ -58,7 +58,16 @@ export class FakeSupabase {
       if (!grant || grant.path !== path.replace('sign/', '') || grant.expiresAt < Date.now() || !object) {
         return void fail('400', 'InvalidJWT', 'bad token');
       }
-      return void response.writeHead(200, { 'Content-Type': object.contentType }).end(object.body);
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+      const headers = { 'Content-Type': object.contentType, 'Accept-Ranges': 'bytes' };
+      if (!range) return void response.writeHead(200, headers).end(object.body);
+      const size = object.body.length;
+      const from = Number(range[1]);
+      const to = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      const contentRange = `bytes ${from}-${to}/${size}`;
+      return void response
+        .writeHead(206, { ...headers, 'Content-Range': contentRange })
+        .end(object.body.subarray(from, to + 1));
     }
 
     // Everything below needs the service role key.

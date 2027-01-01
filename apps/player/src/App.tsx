@@ -38,6 +38,9 @@ export function App({ session, content, engine }: AppProps) {
             <span className={`dot dot-${sessionState.connection}`} aria-hidden="true" />
             {statusText(sessionState, contentState, playback.failed)}
           </p>
+          {isIdle(sessionState, contentState, playback.failed) && (
+            <p className="hint">In the dashboard, open Devices, edit this one and choose a playlist.</p>
+          )}
         </>
       )}
     </main>
@@ -52,10 +55,21 @@ function Pairing({ code }: { code: string | null }) {
       <p className="code">
         {code.slice(0, 3)}-{code.slice(3)}
       </p>
-      <p className="hint">In the dashboard, open Devices, choose Add device and enter this code.</p>
+      <ol className="steps">
+        <li>Open the dashboard on your computer or phone</li>
+        <li>Go to Devices and choose Add device</li>
+        <li>Enter this code</li>
+      </ol>
     </>
   );
 }
+
+/** Connected, but without anything to show. */
+const isIdle = (
+  { connection }: PairedState,
+  { download, problem }: ContentState,
+  playbackFailed: boolean,
+): boolean => connection === 'online' && !download && !problem && !playbackFailed;
 
 function statusText(
   { connection }: PairedState,
