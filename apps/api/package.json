@@ -13,7 +13,8 @@
     "test:e2e": "vitest run --config vitest.config.e2e.ts",
     "db:indexes": "node dist/cli/create-indexes.js",
     "storage:check": "node dist/cli/check-storage.js",
-    "create-super-admin": "node dist/cli/create-super-admin.js"
+    "create-super-admin": "node dist/cli/create-super-admin.js",
+    "demo:load": "node dist/cli/load-demo.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",

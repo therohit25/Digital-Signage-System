@@ -38,6 +38,12 @@ Create the first super admin. This prints a temporary password, which you replac
 pnpm create-super-admin --email you@example.com --name "Your Name"
 ```
 
+Optional: load a demo organization with locations, media, playlists, groups, schedules and users. The folder must contain the `images` and `videos` listed in `apps/api/src/demo/demo-data.ts`. This writes to the database and bucket in `apps/api/.env`, and repeating it only adds what is missing:
+
+```bash
+pnpm demo:load --files /path/to/folder
+```
+
 ## Run
 
 ```bash
